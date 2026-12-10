@@ -4,6 +4,9 @@ import { defineConfig } from 'vite';
 export default defineConfig({
   base: './',
   build: {
+    // Committed build output: the site is served straight from the repo (no Pages build step).
+    outDir: 'play',
+    emptyOutDir: true,
     target: 'es2022',
     chunkSizeWarningLimit: 800,
     rollupOptions: {

@@ -13,8 +13,8 @@ assets are copied.
 cd games/survivor-poc
 npm install
 npm run dev        # http://localhost:5173
-npm run build      # typecheck + production build into dist/
-npm run preview    # serve dist/
+npm run build      # typecheck + production build into play/
+npm run preview    # serve play/
 ```
 
 Controls: `WASD` / arrows to move, `Space` for Nova, `1`/`2`/`3` to pick an upgrade. On touch screens drag anywhere to
@@ -52,5 +52,6 @@ Example: `http://localhost:5173/?bot&timescale=6` plays a full run in under a mi
 
 ## Deployment note
 
-Unlike the other projects in this repo this one has a build step. GitHub Pages will not serve `src/` directly: build
-and publish `dist/` (it uses relative paths, so it works from a sub-directory).
+Unlike the other projects in this repo this one has a build step, and the site is served straight from the repo, so
+the production build is **committed** in `play/` (relative paths, works from a sub-directory). The home page links to
+`games/survivor-poc/play/`. After changing anything in `src/`, run `npm run build` and commit the updated `play/`.
