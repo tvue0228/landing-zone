@@ -87,6 +87,7 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none
 #ctrl{display:flex;gap:8px;}
 #go{flex:1;padding:12px 8px;}
 #speed{min-width:54px;}
+#auto{min-width:64px;font-size:8px;}
 </style>
 </head>
 <body>
@@ -111,6 +112,7 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none
     <div id="info" hidden></div>
     <div id="ctrl">
       <button class="btn green" id="go">START WAVE 1</button>
+      <button class="btn gray" id="auto">AUTO</button>
       <button class="btn gray" id="speed">1x</button>
     </div>
   </div>
@@ -549,14 +551,70 @@ function resetState() {
   Object.assign(S, {
     state: 'title', lives: START_LIVES, gold: START_GOLD, wave: 0, speed: 1, time: 0,
     towers: [], enemies: [], proj: [], parts: [], floats: [], fx: [], queue: [], waveTime: 0,
-    sel: null, armed: null, hover: null, shake: 0, nextId: 1,
+    sel: null, armed: null, hover: null, shake: 0, nextId: 1, autoTimer: 0,
   });
   for (const row of grid) row.fill(null);
 }
 resetState();
+const AUTO_KEY = 'pixel-defense.auto.v1', AUTO_DELAY = 5;
+function loadAuto() { try { return localStorage.getItem(AUTO_KEY) === '1'; } catch { return false; } }
+function setAuto(on) {
+  S.auto = on;
+  try { localStorage.setItem(AUTO_KEY, on ? '1' : '0'); } catch { /* storage unavailable */ }
+}
+S.auto = loadAuto(); // a setting: survives new games (resetState does not touch it)
 
 const KEY = 'pixel-defense.best.v1';
 function loadBest() { try { return JSON.parse(localStorage.getItem(KEY)) || { wave: 0, wins: 0 }; } catch { return { wave: 0, wins: 0 }; } }
+/* Autosave of the run in progress, so a refresh can resume it. In-flight projectiles/effects are not saved. */
+const RUN_KEY = 'pixel-defense.run.v1';
+function saveRun() {
+  if (S.state !== 'ready' && S.state !== 'wave') return;
+  try {
+    localStorage.setItem(RUN_KEY, JSON.stringify({
+      v: 1, lives: S.lives, gold: S.gold, wave: S.wave, state: S.state, speed: S.speed, waveTime: S.waveTime, queue: S.queue,
+      towers: S.towers.map((t) => ({ type: t.type, c: t.c, r: t.r, lv: t.lv, invested: t.invested })),
+      enemies: S.enemies.map((e) => ({ type: e.type, hp: e.hp, max: e.max, d: e.d, slow: e.slow, phase: e.phase })),
+    }));
+  } catch { /* storage unavailable */ }
+}
+function clearRun() { try { localStorage.removeItem(RUN_KEY); } catch { /* storage unavailable */ } }
+const num = (v, lo, hi) => typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi;
+/* Returns a validated save, or null if missing/corrupt (never trust stored data). */
+function loadRun() {
+  try {
+    const r = JSON.parse(localStorage.getItem(RUN_KEY));
+    if (!r || r.v !== 1 || (r.state !== 'ready' && r.state !== 'wave')) return null;
+    if (!num(r.lives, 1, START_LIVES) || !num(r.gold, 0, 1e6) || !Number.isInteger(r.wave) || r.wave < 0 || r.wave > WAVES.length) return null;
+    if (r.state === 'wave' && r.wave < 1) return null;
+    if (!num(r.speed, 1, 3) || !num(r.waveTime, 0, 1e5) || !Array.isArray(r.towers) || !Array.isArray(r.enemies) || !Array.isArray(r.queue)) return null;
+    const seen = new Set();
+    for (const t of r.towers) {
+      if (!t || !TOWERS[t.type] || !Number.isInteger(t.c) || !Number.isInteger(t.r) || !Number.isInteger(t.lv) || t.lv < 1 || t.lv > MAX_LEVEL || !num(t.invested, 0, 1e6)) return null;
+      if (t.c < 0 || t.c >= COLS || t.r < 0 || t.r >= ROWS || isPath(t.c, t.r) || blocked.has(t.c + ',' + t.r) || seen.has(t.c + ',' + t.r)) return null;
+      seen.add(t.c + ',' + t.r);
+    }
+    if (r.enemies.length > 500 || r.queue.length > 500) return null;
+    for (const e of r.enemies) if (!e || !ENEMIES[e.type] || !num(e.hp, 0.0001, 1e6) || !num(e.max, 1, 1e6) || !num(e.d, 0, PATH_LEN - 0.01) || !num(e.slow, 0, 10) || !num(e.phase, 0, 10)) return null;
+    for (const q of r.queue) if (!q || !ENEMIES[q.type] || !num(q.at, 0, 1e5)) return null;
+    return r;
+  } catch { return null; }
+}
+function restoreRun(r) {
+  resetState();
+  S.lives = r.lives; S.gold = r.gold; S.wave = r.wave; S.state = r.state; S.speed = r.speed; S.waveTime = r.waveTime;
+  S.queue = r.queue.map((q) => ({ type: q.type, at: q.at }));
+  for (const t of r.towers) {
+    const tw = { type: t.type, c: t.c, r: t.r, x: t.c * T + T / 2, y: t.r * T + T / 2, lv: t.lv, invested: t.invested, cd: 0, kick: 0 };
+    S.towers.push(tw); grid[t.r][t.c] = tw;
+  }
+  for (const e of r.enemies) {
+    const p = posAt(e.d);
+    S.enemies.push({ id: S.nextId++, type: e.type, def: ENEMIES[e.type], hp: e.hp, max: e.max, d: e.d, slow: e.slow, flash: 0, dead: false, x: p.x, y: p.y, face: p.dx || 1, phase: e.phase });
+  }
+  S.autoTimer = AUTO_DELAY;
+  overlay.hidden = true;
+}
 function saveBest(b) { try { localStorage.setItem(KEY, JSON.stringify(b)); } catch { /* storage unavailable */ } }
 
 /* ───────────────────────── audio ───────────────────────── */
@@ -684,6 +742,11 @@ function boltPoints(x1, y1, x2, y2) {
 
 function update(dt) {
   S.time += dt;
+  // auto-start the next wave a few seconds after a clear
+  if (S.state === 'ready' && S.auto && S.wave > 0) {
+    S.autoTimer -= dt;
+    if (S.autoTimer <= 0) startWave();
+  }
   // spawning
   if (S.state === 'wave') {
     S.waveTime += dt;
@@ -746,11 +809,13 @@ function update(dt) {
     S.gold += bonus;
     if (S.wave >= WAVES.length) return finish(true);
     S.state = 'ready';
+    S.autoTimer = AUTO_DELAY;
     toast('WAVE ' + S.wave + ' CLEAR!\n+' + bonus + ' GOLD');
   }
 }
 function finish(win) {
   S.state = win ? 'won' : 'lost';
+  clearRun();
   const b = loadBest();
   b.wave = Math.max(b.wave, win ? WAVES.length : S.wave);
   if (win) b.wins++;
@@ -915,6 +980,13 @@ function showTitle() {
     '</div><p>BUILD TOWERS.<br>STOP THE HORDE.<br>SURVIVE ' + WAVES.length + ' WAVES.</p><p>BEST WAVE: ' + best.wave + '/' + WAVES.length + '</p><button class="btn" id="ov">PLAY</button></div>';
   $('ov').addEventListener('click', () => { unlockAudio(); newGame(); });
 }
+function showResume(run) {
+  overlay.hidden = false;
+  overlay.innerHTML = '<div class="card"><h2>WELCOME BACK</h2><p>WAVE ' + run.wave + '/' + WAVES.length + '<br>' + run.lives + ' LIVES  ' + run.gold + ' GOLD<br>' + run.towers.length + ' TOWERS</p>' +
+    '<button class="btn green" id="ov">CONTINUE</button><button class="btn gray" id="nw">NEW GAME</button></div>';
+  $('ov').addEventListener('click', () => { unlockAudio(); restoreRun(run); });
+  $('nw').addEventListener('click', () => { unlockAudio(); newGame(); });
+}
 function newGame() {
   const speed = S.speed;
   resetState();
@@ -922,6 +994,7 @@ function newGame() {
   S.state = 'ready';
   overlay.hidden = true;
   armDefault();
+  saveRun();
 }
 function armDefault() { S.armed = null; S.sel = null; }
 function arm(type) {
@@ -964,12 +1037,14 @@ canvas.addEventListener('pointerdown', (e) => {
 });
 goBtn.addEventListener('click', () => { unlockAudio(); startWave(); });
 speedBtn.addEventListener('click', () => { S.speed = S.speed % 3 + 1; });
+$('auto').addEventListener('click', () => { unlockAudio(); setAuto(!S.auto); S.autoTimer = AUTO_DELAY; });
 $('mute').addEventListener('click', () => { unlockAudio(); muted = !muted; $('mute').textContent = muted ? '×' : '♪'; });
 window.addEventListener('keydown', (e) => {
   if (S.state === 'title' || S.state === 'won' || S.state === 'lost') return;
   const t = Object.keys(TOWERS).find((k) => TOWERS[k].key === e.key);
   if (t) arm(S.armed === t ? null : t);
   else if (e.code === 'Space') { e.preventDefault(); startWave(); }
+  else if (e.key === 'a' || e.key === 'A') { setAuto(!S.auto); S.autoTimer = AUTO_DELAY; }
   else if (e.key === 'Escape') armDefault();
 });
 function unlockAudio() {
@@ -993,7 +1068,7 @@ function sell(t) {
 let uiKey = '', prevGold = START_GOLD, goldTimer = 0;
 function refreshUI() {
   const t = S.sel;
-  const key = [S.lives, S.gold, S.wave, S.state, S.speed, S.armed, t && t.c + ',' + t.r, t && t.lv, t && S.towers.includes(t)].join('|');
+  const key = [S.lives, S.gold, S.wave, S.state, S.speed, S.armed, t && t.c + ',' + t.r, t && t.lv, t && S.towers.includes(t), S.auto, S.auto && S.state === 'ready' && S.wave > 0 ? Math.ceil(S.autoTimer) : ''].join('|');
   if (key === uiKey) return;
   uiKey = key;
   $('lives').textContent = S.lives;
@@ -1014,7 +1089,11 @@ function refreshUI() {
     b.classList.toggle('poor', S.gold < TOWERS[b.dataset.t].cost);
   }
   goBtn.disabled = S.state !== 'ready';
-  goBtn.textContent = S.state === 'ready' ? 'START WAVE ' + (S.wave + 1) : S.state === 'wave' ? 'WAVE ' + S.wave + '...' : '...';
+  const counting = S.auto && S.state === 'ready' && S.wave > 0;
+  goBtn.textContent = S.state === 'ready' ? 'START WAVE ' + (S.wave + 1) + (counting ? ' (' + Math.max(0, Math.ceil(S.autoTimer)) + ')' : '') : S.state === 'wave' ? 'WAVE ' + S.wave + '...' : '...';
+  const autoBtn = $('auto');
+  autoBtn.textContent = S.auto ? 'AUTO ON' : 'AUTO';
+  autoBtn.classList.toggle('green', S.auto); autoBtn.classList.toggle('gray', !S.auto);
   shop.hidden = !!t; info.hidden = !t;
   if (t) {
     const st = towerStat(t), def = TOWERS[t.type], max = t.lv >= MAX_LEVEL, cost = upgradeCost(t);
@@ -1043,21 +1122,26 @@ window.addEventListener('resize', layout);
 layout();
 setTimeout(layout, 300); // after web font / layout settles
 
-let last = performance.now();
+let last = performance.now(), saveTimer = 0;
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
+  saveTimer += dt;
+  if (saveTimer >= 1) { saveTimer = 0; saveRun(); }
   if (S.state === 'ready' || S.state === 'wave') for (let i = 0; i < S.speed; i++) update(dt);
   else S.time += dt;
   render();
   refreshUI();
   requestAnimationFrame(frame);
 }
-showTitle();
+document.addEventListener('visibilitychange', () => { if (document.hidden) saveRun(); });
+window.addEventListener('pagehide', saveRun);
+const savedRun = loadRun();
+if (savedRun) showResume(savedRun); else { clearRun(); showTitle(); }
 requestAnimationFrame(frame);
 
 if (location.search.includes('debug')) {
-  window.__td = { S, TOWERS, WAVES, build, startWave, upgrade, sell, canBuild, newGame, isPath, SPR, PLATE, setSpeed: (n) => { S.speed = n; }, COLS, ROWS };
+  window.__td = { S, TOWERS, WAVES, build, startWave, upgrade, sell, canBuild, newGame, isPath, saveRun, RUN_KEY, setAuto, SPR, PLATE, setSpeed: (n) => { S.speed = n; }, COLS, ROWS };
 }
 })();
 </script>
