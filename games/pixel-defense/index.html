@@ -46,6 +46,7 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none
 .card h2{font-size:13px;}
 .card p{font-size:7px;color:#b7acd9;line-height:1.8;}
 .card .icons{display:flex;gap:6px;}
+.card .row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;}
 .card .icons img{width:32px;height:32px;image-rendering:pixelated;}
 .btn{
   background:#7c3aed;color:#fff;font-size:9px;padding:10px 14px;border-radius:4px;
@@ -1057,10 +1058,16 @@ function showTitle() {
   overlay.hidden = false;
   overlay.innerHTML = '<div class="card"><h1>PIXEL<br>DEFENSE</h1><div class="icons">' +
     Object.keys(TOWERS).map((k) => '<img alt="" src="' + ICONS[k] + '">').join('') +
-    '</div><p>BUILD TOWERS.<br>STOP THE HORDE.<br>SURVIVE ' + WAVES.length + ' WAVES.</p><p>BEST WAVE: ' + best.wave + '/' + WAVES.length + '</p><button class="btn" id="ov">PLAY</button><button class="btn gray" id="intro">WATCH INTRO</button><button class="btn gray" id="cs"></button></div>';
+    '</div><p>BUILD TOWERS.<br>STOP THE HORDE.<br>SURVIVE ' + WAVES.length + ' WAVES.</p><p>BEST WAVE: ' + best.wave + '/' + WAVES.length + '</p><button class="btn" id="ov">PLAY</button><div class="row"><button class="btn gray" id="pi">&#9654; INTRO</button><button class="btn gray" id="pe">&#9654; ESCAPE</button></div><button class="btn gray" id="cs"></button></div>';
   $('ov').addEventListener('click', () => { unlockAudio(); playRun(); });
-  $('intro').addEventListener('click', () => { unlockAudio(); startIntro(); });
+  wirePreview(showTitle);
   wireCutscenesToggle();
+}
+/* Replay a cutscene from a menu without touching the saved run; returns to that menu afterwards. */
+function wirePreview(back) {
+  const go = (kind) => { unlockAudio(); const prev = S.state; startCutscene(kind, () => { S.state = prev; back(); }); };
+  $('pi').addEventListener('click', () => go('intro'));
+  $('pe').addEventListener('click', () => go('escape'));
 }
 function wireCutscenesToggle() {
   const b = $('cs'), label = () => { b.textContent = 'CUTSCENES: ' + (cutscenesOn() ? 'ON' : 'OFF'); };
@@ -1070,9 +1077,10 @@ function wireCutscenesToggle() {
 function showResume(run) {
   overlay.hidden = false;
   overlay.innerHTML = '<div class="card"><h2>WELCOME BACK</h2><p>WAVE ' + run.wave + '/' + WAVES.length + '<br>' + run.lives + ' LIVES  ' + run.gold + ' GOLD<br>' + run.towers.length + ' TOWERS</p>' +
-    '<button class="btn green" id="ov">CONTINUE</button><button class="btn gray" id="nw">NEW GAME</button><button class="btn gray" id="cs"></button></div>';
+    '<button class="btn green" id="ov">CONTINUE</button><button class="btn gray" id="nw">NEW GAME</button><div class="row"><button class="btn gray" id="pi">&#9654; INTRO</button><button class="btn gray" id="pe">&#9654; ESCAPE</button></div><button class="btn gray" id="cs"></button></div>';
   $('ov').addEventListener('click', () => { unlockAudio(); restoreRun(run); });
   $('nw').addEventListener('click', () => { unlockAudio(); playRun(); });
+  wirePreview(() => showResume(run));
   wireCutscenesToggle();
 }
 function newGame() {
@@ -1496,8 +1504,7 @@ function layout() {
   const aw = stage.clientWidth - 16, ah = stage.clientHeight - 16;
   // Largest scale that fits and maps to whole device pixels (keeps pixel art crisp; half steps on 2x screens).
   const raw = Math.min(4, Math.min(aw / W, ah / H)), dpr = window.devicePixelRatio || 1;
-  let scale = 1;
-  for (let c = Math.floor(raw * 2) / 2; c >= 1; c -= 0.5) if (Math.abs(c * dpr - Math.round(c * dpr)) < 1e-6) { scale = c; break; }
+  const scale = Math.max(1, Math.floor(raw * dpr + 1e-6) / dpr); // whole device pixels per art pixel (any DPR, incl. 2.625)
   canvas.style.width = W * scale + 'px'; canvas.style.height = H * scale + 'px';
   document.documentElement.style.setProperty('--w', Math.max(W * scale, 300) + 'px');
 }
