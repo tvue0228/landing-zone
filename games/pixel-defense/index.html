@@ -75,7 +75,8 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none
 .tb img{width:28px;height:28px;image-rendering:pixelated;}
 .tb i{font-style:normal;color:#ffd23f;font-size:7px;}
 .tb.armed{border-color:#ffd23f;background:#2d2760;}
-.tb.poor{opacity:.45;}
+.tb.poor{opacity:.8;border-style:dashed;}
+.tb.poor i{color:#ff7a7a;}
 #info{display:flex;align-items:center;gap:8px;background:#1a1740;border:2px solid #2a2560;border-radius:4px;padding:6px 8px;}
 #info[hidden]{display:none;}
 #info img{width:32px;height:32px;image-rendering:pixelated;flex-shrink:0;}
@@ -86,6 +87,15 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none
 #info .acts .btn.red{box-shadow:0 2px 0 #7f1d1d;}
 #ctrl{display:flex;gap:8px;}
 #go{flex:1;padding:12px 8px;}
+/* Disabled buttons: flat, dark and clearly inert, but with readable text (colour specificity beats .btn.green etc.) */
+.btn:disabled,.btn.green:disabled,.btn.red:disabled,.btn.gray:disabled{
+  background:#241f4a;color:#c9c0ee;box-shadow:none;transform:none;cursor:not-allowed;outline:2px solid #3b3558;outline-offset:-2px;
+}
+/* While a wave runs the Start button becomes a progress readout */
+#go.busy{
+  color:#fff;cursor:default;text-shadow:1px 1px 0 #000;
+  background:linear-gradient(90deg,#4c3a9c var(--p,0%),#241f4a var(--p,0%));
+}
 #speed{min-width:54px;}
 #auto{min-width:64px;font-size:8px;}
 </style>
@@ -551,7 +561,7 @@ function resetState() {
   Object.assign(S, {
     state: 'title', lives: START_LIVES, gold: START_GOLD, wave: 0, speed: 1, time: 0,
     towers: [], enemies: [], proj: [], parts: [], floats: [], fx: [], queue: [], waveTime: 0,
-    sel: null, armed: null, hover: null, shake: 0, nextId: 1, autoTimer: 0,
+    sel: null, armed: null, hover: null, shake: 0, nextId: 1, autoTimer: 0, waveTotal: 1,
   });
   for (const row of grid) row.fill(null);
 }
@@ -613,6 +623,7 @@ function restoreRun(r) {
     S.enemies.push({ id: S.nextId++, type: e.type, def: ENEMIES[e.type], hp: e.hp, max: e.max, d: e.d, slow: e.slow, flash: 0, dead: false, x: p.x, y: p.y, face: p.dx || 1, phase: e.phase });
   }
   S.autoTimer = AUTO_DELAY;
+  S.waveTotal = Math.max(1, S.queue.length + S.enemies.length);
   overlay.hidden = true;
 }
 function saveBest(b) { try { localStorage.setItem(KEY, JSON.stringify(b)); } catch { /* storage unavailable */ } }
@@ -670,6 +681,7 @@ function startWave() {
     at += 1.2;
   }
   S.waveTime = 0;
+  S.waveTotal = Math.max(1, S.queue.length);
   S.state = 'wave';
   sfx('wave');
   toast(S.wave === WAVES.length ? 'FINAL WAVE!' : 'WAVE ' + S.wave + ' / ' + WAVES.length);
@@ -1068,7 +1080,7 @@ function sell(t) {
 let uiKey = '', prevGold = START_GOLD, goldTimer = 0;
 function refreshUI() {
   const t = S.sel;
-  const key = [S.lives, S.gold, S.wave, S.state, S.speed, S.armed, t && t.c + ',' + t.r, t && t.lv, t && S.towers.includes(t), S.auto, S.auto && S.state === 'ready' && S.wave > 0 ? Math.ceil(S.autoTimer) : ''].join('|');
+  const key = [S.lives, S.gold, S.wave, S.state, S.speed, S.armed, t && t.c + ',' + t.r, t && t.lv, t && S.towers.includes(t), S.auto, S.auto && S.state === 'ready' && S.wave > 0 ? Math.ceil(S.autoTimer) : '', S.state === 'wave' ? S.queue.length + S.enemies.length : ''].join('|');
   if (key === uiKey) return;
   uiKey = key;
   $('lives').textContent = S.lives;
@@ -1090,7 +1102,10 @@ function refreshUI() {
   }
   goBtn.disabled = S.state !== 'ready';
   const counting = S.auto && S.state === 'ready' && S.wave > 0;
-  goBtn.textContent = S.state === 'ready' ? 'START WAVE ' + (S.wave + 1) + (counting ? ' (' + Math.max(0, Math.ceil(S.autoTimer)) + ')' : '') : S.state === 'wave' ? 'WAVE ' + S.wave + '...' : '...';
+  goBtn.textContent = S.state === 'ready' ? 'START WAVE ' + (S.wave + 1) + (counting ? ' (' + Math.max(0, Math.ceil(S.autoTimer)) + ')' : '') : S.state === 'wave' ? 'WAVE ' + S.wave + ' · ' + (S.queue.length + S.enemies.length) + ' LEFT' : '...';
+  const left = S.queue.length + S.enemies.length;
+  goBtn.classList.toggle('busy', S.state === 'wave');
+  goBtn.style.setProperty('--p', (S.state === 'wave' ? Math.max(0, Math.min(100, Math.round((1 - left / S.waveTotal) * 100))) : 0) + '%');
   const autoBtn = $('auto');
   autoBtn.textContent = S.auto ? 'AUTO ON' : 'AUTO';
   autoBtn.classList.toggle('green', S.auto); autoBtn.classList.toggle('gray', !S.auto);
