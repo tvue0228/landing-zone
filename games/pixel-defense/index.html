@@ -98,6 +98,16 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none
 }
 #speed{min-width:54px;}
 #auto{min-width:64px;font-size:8px;}
+#caption{
+  position:absolute;left:0;right:0;bottom:0;padding:18px 8px 10px;text-align:center;font-size:8px;line-height:1.8;color:#fff;
+  background:linear-gradient(rgba(10,8,24,0),rgba(10,8,24,.88) 45%);pointer-events:none;text-shadow:1px 1px 0 #000;min-height:34px;
+}
+#caption:empty{background:none;}
+#caption.big{top:0;bottom:0;display:flex;align-items:center;justify-content:center;font-size:13px;color:#ffe45e;background:none;padding:0 10px;
+  text-shadow:2px 2px 0 #7a4a10,-1px -1px 0 #000;}
+#skip{position:absolute;top:6px;right:6px;font-size:7px;padding:6px 8px;box-shadow:0 2px 0 #1e293b;opacity:.9;}
+#skip[hidden],#caption[hidden]{display:none;}
+body.cut #bottom,body.cut #hud{visibility:hidden;}
 </style>
 </head>
 <body>
@@ -114,6 +124,8 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none
     <div id="wrap">
       <canvas id="c" width="160" height="192"></canvas>
       <div id="toast"></div>
+      <div id="caption" hidden></div>
+      <button class="btn gray" id="skip" hidden>SKIP ▶</button>
       <div id="overlay"></div>
     </div>
   </div>
@@ -399,6 +411,56 @@ const SPR = {};
   ], { y: '#ffe45e', Y: '#e0a30b', w: '#fff6c2' }, 'coin');
 }
 
+/* Cutscene sprites */
+const CS = {};
+{
+  const heroPal = { c: '#e0524b', b: '#6b3f1d', s: '#f2c28b', e: OUT, t: '#3b82f6', T: '#1e50b0', k: '#5c3a1b', p: '#4b5563', o: '#3a2418' };
+  const top = [
+    '...cccccc...',
+    '..cccccccc..',
+    '.bbcccccccc.',
+    '.bbssssssss.',
+    '.bbsssssses.',
+    '..sssssssss.',
+    '.tttttttttt.',
+    'ttTtttttttt.',
+    'tTTkkkkkkkt.',
+    '.tttttttttt.',
+    '..pppppppp..',
+  ];
+  CS.hero = [
+    makeSprite([...top, '..ppp..ppp..', '..ppp..ppp..', '.ooo....ooo.'], heroPal, 'hero0'),
+    makeSprite([...top, '...pp..pp...', '...pp..pp...', '..oo....oo..'], heroPal, 'hero1'),
+  ];
+  CS.pack = makeSprite(['.bbbb.', 'bBBBBb', 'bBppBb', 'bBBBBb', 'bBBBBb', '.bbbb.'], { b: '#8b5a2b', B: '#b57a3a', p: '#d9a65b' }, 'pack');
+  CS.bag = makeSprite([
+    '..bbbbbbbbbb..',
+    '.bBBBBBBBBBBb.',
+    'bBdddddddddBBb',
+    'bBdddddddddBBb',
+    'bBBBBBBBBBBBBb',
+    'bBBpppppppBBBb',
+    'bBBBBBBBBBBBBb',
+    '.bBBBBBBBBBBb.',
+    '..bbbbbbbbbb..',
+  ], { b: '#8b5a2b', B: '#b57a3a', p: '#d9a65b', d: '#2b1b17' }, 'bag');
+  CS.rope = makeSprite(['.ccccc.', 'cCCCCCc', 'cC...Cc', 'cC...Cc', 'cCCCCCc', '.ccccc.'], { c: '#e6c58b', C: '#a8803f' }, 'rope');
+  CS.torch = makeSprite(['...y...', '..yoy..', '..yoy..', '...w...', '...w...', '...w...', '...W...'], { y: '#ffe45e', o: '#ff7a2f', w: '#a56a30', W: '#5c3a1b' }, 'torch');
+  CS.sword = makeSprite(['......s', '.....ss', '....ss.', 's..ss..', '.sss...', '..hh...', '.h..h..'], { s: '#dfe5ee', h: '#c98a2e' }, 'sword');
+  CS.bread = makeSprite(['.bbbbb.', 'bBBBBBb', 'bBbBbBb', 'bBBBBBb', '.bbbbb.'], { b: '#b9752c', B: '#eab45e' }, 'bread');
+  CS.skull = makeSprite([
+    '.wwwwwww.',
+    'wwwwwwwww',
+    'wkkwwwkkw',
+    'wkkwwwkkw',
+    'wwwwkwwww',
+    '.wwwwwww.',
+    '..wkwkw..',
+    '..wwwww..',
+  ], { w: '#e8e4d4', k: '#2b2336' }, 'skull');
+}
+CS.treeDark = tinted(SPR.tree, '#120b2a', 0.62);
+
 /* plate under every tower */
 function makePlate() {
   const c = document.createElement('canvas'); c.width = T; c.height = T;
@@ -655,6 +717,11 @@ function sfx(name) {
     case 'kill': tone(420, 760, 0.07, 'triangle', 0.07); break;
     case 'place': tone(260, 520, 0.1, 'square', 0.07); break;
     case 'upgrade': [440, 660, 880].forEach((f, i) => tone(f, f, 0.08, 'square', 0.06, i * 0.07)); break;
+    case 'pop': tone(500, 900, 0.08, 'square', 0.06); break;
+    case 'step': tone(110, 60, 0.04, 'triangle', 0.05); break;
+    case 'rumble': tone(70, 38, 1.4, 'sawtooth', 0.09); break;
+    case 'torch': tone(260, 1000, 0.35, 'sawtooth', 0.04); break;
+    case 'screech': tone(1700, 900, 0.14, 'square', 0.025); break;
     case 'error': tone(130, 90, 0.15, 'sawtooth', 0.08); break;
     case 'leak': tone(220, 60, 0.25, 'sawtooth', 0.1); break;
     case 'wave': tone(330, 660, 0.25, 'triangle', 0.1); break;
@@ -989,8 +1056,9 @@ function showTitle() {
   overlay.hidden = false;
   overlay.innerHTML = '<div class="card"><h1>PIXEL<br>DEFENSE</h1><div class="icons">' +
     Object.keys(TOWERS).map((k) => '<img alt="" src="' + ICONS[k] + '">').join('') +
-    '</div><p>BUILD TOWERS.<br>STOP THE HORDE.<br>SURVIVE ' + WAVES.length + ' WAVES.</p><p>BEST WAVE: ' + best.wave + '/' + WAVES.length + '</p><button class="btn" id="ov">PLAY</button></div>';
-  $('ov').addEventListener('click', () => { unlockAudio(); newGame(); });
+    '</div><p>BUILD TOWERS.<br>STOP THE HORDE.<br>SURVIVE ' + WAVES.length + ' WAVES.</p><p>BEST WAVE: ' + best.wave + '/' + WAVES.length + '</p><button class="btn" id="ov">PLAY</button><button class="btn gray" id="intro">WATCH INTRO</button></div>';
+  $('ov').addEventListener('click', () => { unlockAudio(); if (introSeen()) newGame(); else startIntro(); });
+  $('intro').addEventListener('click', () => { unlockAudio(); startIntro(); });
 }
 function showResume(run) {
   overlay.hidden = false;
@@ -1032,7 +1100,7 @@ canvas.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') S
 canvas.addEventListener('pointerleave', () => { S.hover = null; });
 canvas.addEventListener('pointerdown', (e) => {
   unlockAudio();
-  if (S.state === 'title' || S.state === 'won' || S.state === 'lost') return;
+  if (S.state === 'title' || S.state === 'won' || S.state === 'lost' || S.state === 'cutscene') return;
   const { c, r } = tileAt(e);
   S.hover = { c, r };
   if (c < 0 || c >= COLS || r < 0 || r >= ROWS) return;
@@ -1052,6 +1120,7 @@ speedBtn.addEventListener('click', () => { S.speed = S.speed % 3 + 1; });
 $('auto').addEventListener('click', () => { unlockAudio(); setAuto(!S.auto); S.autoTimer = AUTO_DELAY; });
 $('mute').addEventListener('click', () => { unlockAudio(); muted = !muted; $('mute').textContent = muted ? '×' : '♪'; });
 window.addEventListener('keydown', (e) => {
+  if (S.state === 'cutscene') { if (e.code === 'Space' || e.key === 'Escape' || e.key === 'Enter') { e.preventDefault(); endIntro(); } return; }
   if (S.state === 'title' || S.state === 'won' || S.state === 'lost') return;
   const t = Object.keys(TOWERS).find((k) => TOWERS[k].key === e.key);
   if (t) arm(S.armed === t ? null : t);
@@ -1122,6 +1191,215 @@ function refreshUI() {
 }
 info.addEventListener('pointerdown', () => unlockAudio());
 
+/* ───────────────────────── intro cutscene ─────────────────────────
+   Packing at camp (0-10s) -> walking to Skull Cave (10-18s) -> lighting the torch and going in (18-23.6s) -> title card.
+   Everything is a pure function of the timeline `t`, so it can be seeked/skipped freely. */
+const INTRO_KEY = 'pixel-defense.intro.v1';
+const introSeen = () => { try { return localStorage.getItem(INTRO_KEY) === '1'; } catch { return false; } };
+const markIntro = () => { try { localStorage.setItem(INTRO_KEY, '1'); } catch { /* storage unavailable */ } };
+
+const CUT_END = 26.5, CAMP_END = 10, WALK_STOP = 8.05, TORCH_AT = 8.5, ENTER_AT = 9.65, ENTER_DONE = 11.85, IRIS_AT = 12.2, IRIS_DONE = 13.6;
+const CAVE_X = 392, CAVE_BASE = 148, WORLD = 480, ITEM_T = [3.5, 4.7, 5.9, 7.1], ITEM_DUR = 0.6;
+const CAPTIONS = [
+  [0.6, 3.4, 'The monsters of Skull Cave grow bolder every night.'],
+  [3.4, 4.6, 'Pack the rope.'], [4.6, 5.8, 'Pack the torch.'], [5.8, 7.0, 'Pack the sword.'], [7.0, 8.2, 'And some bread.'],
+  [8.4, 10.0, 'Time to go.'],
+  [10.6, 14.6, 'The road to the cave is long and quiet...'],
+  [14.8, 17.8, 'Something is watching from the trees.'],
+  [18.2, 19.6, 'Skull Cave. Light the torch.'],
+  [19.8, 22.0, 'Into the dark...'],
+  [23.8, 26.5, 'THE DEFENSE BEGINS', 'big'],
+];
+const cut = { t: 0, paused: false, parts: [], flags: {} };
+const clamp01 = (v) => Math.max(0, Math.min(1, v));
+const lerp = (a, b, k) => a + (b - a) * k;
+const R = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
+const starRng = rng(3);
+const STARS = Array.from({ length: 28 }, () => [Math.floor(starRng() * W), Math.floor(starRng() * 52), starRng() * 6]);
+const speck = rng(21);
+const GROUND_SPECKS = Array.from({ length: 70 }, () => [Math.floor(speck() * W), 104 + Math.floor(speck() * 88), speck() < 0.5 ? '#3c7f49' : '#245232']);
+const PATH_SPECKS = Array.from({ length: 120 }, () => [Math.floor(speck() * WORLD), 126 + Math.floor(speck() * 22), speck() < 0.5 ? '#8a6636' : '#bf9558']);
+const TREES_W = [40, 95, 150, 205, 262, 310, 352];
+
+function drawSky(horizon, t) {
+  const bands = ['#1d1642', '#2c1f5e', '#46306f', '#6a3d7c', '#9b4d80', '#d46a6a', '#f2a07b'], bh = Math.ceil(horizon / bands.length);
+  bands.forEach((c, i) => R(0, i * bh, W, bh, c));
+  for (let i = 1; i < bands.length; i++) for (let x = i % 2; x < W; x += 2) R(x, i * bh - 1, 1, 1, bands[i]);
+  for (const [x, y, ph] of STARS) if ((t * 1.5 + ph) % 3 < 2.5) R(x, y, 1, 1, '#fff');
+  R(128, 18, 12, 12, '#f5f0d0'); R(126, 20, 16, 8, '#f5f0d0'); R(130, 16, 8, 16, '#f5f0d0');
+  R(132, 21, 3, 3, '#d9d2a6'); R(136, 26, 2, 2, '#d9d2a6');
+}
+function drawHills(off, base, amp, color, k) {
+  for (let x = 0; x < W; x++) {
+    const wx = x + off, top = base - (amp * (0.5 + 0.5 * Math.sin(wx / 22 + k)) + amp * 0.4 * Math.sin(wx / 9 + k * 2));
+    R(x, top, 1, base - top + 6, color);
+  }
+}
+function drawFire(x, y, t) {
+  ctx.fillStyle = 'rgba(255,150,60,.10)'; ctx.beginPath(); ctx.arc(x, y - 8, 30, 0, 6.2832); ctx.fill();
+  ctx.fillStyle = 'rgba(255,170,70,.12)'; ctx.beginPath(); ctx.arc(x, y - 8, 18, 0, 6.2832); ctx.fill();
+  R(x - 8, y - 2, 16, 4, OUT); R(x - 7, y - 2, 14, 3, '#5c3a1b'); R(x - 5, y - 4, 10, 2, '#8b5a2b');
+  const f = (i) => Math.sin(t * 14 + i * 2) * 1.5;
+  R(x - 4, y - 9 + f(0), 3, 6, '#ff7a2f'); R(x - 1, y - 14 + f(1), 3, 11, '#ffb347'); R(x + 2, y - 8 + f(2), 3, 5, '#ff7a2f'); R(x - 1, y - 8, 3, 5, '#ffe45e');
+}
+function drawTent(cx, base) {
+  const hgt = 26;
+  for (let r = 0; r < hgt; r++) {
+    const hw = Math.round(r * 0.62 + 1), y = base - hgt + r;
+    R(cx - hw - 1, y, 2 * hw + 2, 1, OUT);
+    R(cx - hw, y, 2 * hw, 1, r % 8 < 4 ? '#d9b27a' : '#c79f66');
+  }
+  R(cx, base - hgt + 2, 1, hgt - 2, '#8a6a3b');
+  for (let r = 0; r < 12; r++) R(cx - Math.round(r * 0.4), base - 12 + r, Math.round(r * 0.8) + 1, 1, '#2b1b17');
+}
+function drawCave(cx, by, u) {
+  const dome = (dx, r) => 54 * Math.sqrt(Math.max(0, 1 - (dx / r) * (dx / r)));
+  for (let dx = -51; dx <= 51; dx++) R(cx + dx, by - dome(dx, 51) - 1, 1, dome(dx, 51) + 1, OUT);
+  for (let dx = -50; dx <= 50; dx++) {
+    const h = dome(dx, 50), shade = dx < -22 ? '#6f6880' : dx > 26 ? '#443f53' : '#5b5568';
+    R(cx + dx, by - h, 1, h, shade);
+    if (((dx * 7 + 3) % 11 + 11) % 11 === 0) R(cx + dx, by - h * 0.6, 2, 1, '#443f53');
+    if (((dx * 5 + 1) % 13 + 13) % 13 === 0) R(cx + dx, by - h * 0.8, 1, 2, '#7d7690');
+  }
+  ctx.drawImage(CS.skull, Math.round(cx - 5), Math.round(by - 49));
+  for (let dx = -14; dx <= 14; dx++) {
+    const top = by - 30 + (dx * dx) / 9;
+    R(cx + dx, top - 1, 1, 1, OUT); R(cx + dx, top, 1, by - top, '#07040f');
+  }
+  for (let dx = -11; dx <= 11; dx += 4) R(cx + dx, by - 30 + (dx * dx) / 9, 2, 2 + ((dx + 11) / 4 | 0) % 3, '#c9c5d6');
+  if (u > 5) { // eyes watch from the dark
+    const blink = (u * 1.3) % 4 > 0.25, a = clamp01((u - 5) / 3);
+    if (blink) { ctx.globalAlpha = a; R(cx - 6, by - 15, 2, 2, '#ff3b3b'); R(cx + 4, by - 15, 2, 2, '#ff3b3b'); ctx.globalAlpha = 1; }
+  }
+}
+function heroXAt(u) {
+  if (u < WALK_STOP) return 30 + 40 * u;
+  if (u < ENTER_AT) return 30 + 40 * WALK_STOP;
+  if (u < ENTER_DONE) return lerp(30 + 40 * WALK_STOP, CAVE_X, (u - ENTER_AT) / (ENTER_DONE - ENTER_AT));
+  return CAVE_X;
+}
+function drawHero(x, feet, frame, alpha, withPack) {
+  ctx.globalAlpha = alpha;
+  if (withPack) ctx.drawImage(CS.pack, Math.round(x - 4), Math.round(feet - 12));
+  ctx.drawImage(CS.hero[frame], Math.round(x - 7), Math.round(feet - 16));
+  ctx.globalAlpha = 1;
+}
+function spark(x, y, c, vy = -30) { cut.parts.push({ x, y, vx: (Math.random() - 0.5) * 30, vy, life: 0.6 + Math.random() * 0.4, c }); }
+
+function drawCamp(t) {
+  drawSky(100, t);
+  drawHills(0, 96, 10, '#2a2148', 1);
+  for (const x of [4, 28, 116, 144]) ctx.drawImage(CS.treeDark, x, 80);
+  R(0, 100, W, H - 100, '#2f6b3c'); R(0, 100, W, 2, '#3f8a4c'); R(0, 158, W, 34, '#27583a');
+  for (const [x, y, c] of GROUND_SPECKS) R(x, y, 1, 1, c);
+  R(40, 146, 78, 6, '#5b4630'); R(46, 144, 66, 3, '#6b5238'); // dirt patch around camp
+  drawTent(28, 134);
+  drawFire(104, 142, t);
+  const bump = ITEM_T.reduce((m, it) => (t > it + ITEM_DUR && t < it + ITEM_DUR + 0.2 ? 1 : m), 0);
+  const packed = t >= 8.2;
+  if (!packed) ctx.drawImage(CS.bag, 62, 133 - bump);
+  const names = ['rope', 'torch', 'sword', 'bread'], hx = 56, hy = 134;
+  names.forEach((n, i) => {
+    const d = t - ITEM_T[i];
+    if (d < 0 || d > ITEM_DUR) return;
+    const k = d / ITEM_DUR, im = CS[n];
+    ctx.drawImage(im, Math.round(lerp(hx, 69, k) - im.width / 2), Math.round(lerp(hy, 135, k) - 16 * Math.sin(Math.PI * k) - im.height / 2));
+  });
+  const breath = Math.sin(t * 3) > 0.6 ? 1 : 0;
+  drawHero(46, 142 - breath * 0, 0, 1, packed);
+  if (packed && !cut.flags.poof) { cut.flags.poof = true; for (let i = 0; i < 14; i++) spark(69, 138, i % 2 ? '#f2e6c9' : '#b57a3a', -20 - Math.random() * 20); sfx('pop'); }
+}
+function drawWorld(u, t) {
+  const hx = heroXAt(u), cam = Math.max(0, Math.min(CAVE_X - 80, hx - 56));
+  drawSky(104, t);
+  drawHills(cam * 0.2, 100, 14, '#3a2a5e', 2);
+  drawHills(cam * 0.45, 110, 10, '#2a2148', 5);
+  for (const wx of TREES_W) ctx.drawImage(CS.treeDark, Math.round(wx - cam * 0.7), 84);
+  R(0, 104, W, H - 104, '#2c6238'); R(0, 104, W, 2, '#3f8a4c'); R(0, 154, W, 38, '#245232');
+  R(0, 124, W, 26, '#a37a45'); R(0, 124, W, 2, '#c4995b'); R(0, 149, W, 2, '#7a5a30');
+  for (const [x, y, c] of PATH_SPECKS) R(x - cam, y, 1, 1, c);
+  for (let i = 0; i < 14; i++) { const wx = 20 + i * 31; R(wx - cam, 154 + (i * 7) % 20, 3, 2, '#3d8a4a'); R(wx - cam + 1, 152 + (i * 7) % 20, 1, 2, '#3d8a4a'); }
+  drawCave(CAVE_X - cam, CAVE_BASE, u);
+  const walking = u < WALK_STOP || (u >= ENTER_AT && u < ENTER_DONE), frame = walking ? ((u * 8) | 0) % 2 : 0;
+  const sx = hx - cam, alpha = hx > 380 ? clamp01(1 - (hx - 380) / 14) : 1;
+  if (walking && frame === 0 && cut.flags.lastStep !== ((u * 8) | 0)) { cut.flags.lastStep = (u * 8) | 0; sfx('step'); }
+  // dusk deepens as the cave nears
+  ctx.fillStyle = `rgba(8,4,22,${lerp(0.08, 0.5, clamp01(u / ENTER_AT))})`; ctx.fillRect(0, 0, W, H);
+  // bats burst from the cave (deterministic from time)
+  for (let i = 0; i < 7; i++) {
+    const age = u - (10.2 + i * 0.14);
+    if (age < 0 || age > 3) continue;
+    if (!cut.flags['bat' + i]) { cut.flags['bat' + i] = true; sfx('screech'); }
+    const dir = i % 2 ? 1 : -1, fr = ((u * 10 + i) | 0) % 2;
+    ctx.globalAlpha = clamp01(1.5 - age * 0.5);
+    ctx.drawImage(SPR.bat[fr].base, Math.round(CAVE_X - cam + dir * (4 + age * (22 + i * 6)) - 7), Math.round(CAVE_BASE - 16 - age * (28 + i * 5) + Math.sin(age * 9 + i) * 3));
+    ctx.globalAlpha = 1;
+  }
+  const lit = u >= TORCH_AT;
+  drawHero(sx, 142, frame, alpha, true);
+  if (lit && alpha > 0) {
+    const tx = sx + 9, ty = 128, f = Math.sin(t * 17) * 1;
+    ctx.globalAlpha = alpha; ctx.drawImage(CS.torch, Math.round(tx - 4), Math.round(ty - 4 + f)); ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = 'rgba(255,150,50,.16)'; ctx.beginPath(); ctx.arc(tx, ty, 30 + f * 2, 0, 6.2832); ctx.fill();
+    ctx.fillStyle = 'rgba(255,190,90,.14)'; ctx.beginPath(); ctx.arc(tx, ty, 16, 0, 6.2832); ctx.fill();
+    ctx.globalCompositeOperation = 'source-over';
+  }
+  if (u >= 8 && !cut.flags.rumble) { cut.flags.rumble = true; sfx('rumble'); }
+  if (u >= TORCH_AT && !cut.flags.torch) { cut.flags.torch = true; sfx('torch'); }
+  if (u >= IRIS_AT) { // iris wipe onto the cave mouth
+    const r = lerp(130, 0, clamp01((u - IRIS_AT) / (IRIS_DONE - IRIS_AT)));
+    ctx.fillStyle = '#000'; ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.arc(CAVE_X - cam, CAVE_BASE - 14, r, 0, 6.2832, true); ctx.fill('evenodd');
+  }
+}
+function drawCutscene(t) {
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  if (t < CAMP_END) drawCamp(t); else drawWorld(t - CAMP_END, t);
+  for (const q of cut.parts) R(q.x, q.y, 1, 1, q.c);
+  // fades: in at start, out/in around the scene change
+  const fade = t < 0.8 ? 1 - t / 0.8 : t > 9.5 && t < CAMP_END ? (t - 9.5) / 0.5 : t >= CAMP_END && t < 10.6 ? 1 - (t - CAMP_END) / 0.6 : 0;
+  if (fade > 0) { ctx.fillStyle = `rgba(0,0,0,${fade})`; ctx.fillRect(0, 0, W, H); }
+  if (t >= 23.6) R(0, 0, W, H, '#000');
+}
+function updateCaption(t) {
+  const cap = $('caption'), c = CAPTIONS.find((x) => t >= x[0] && t < x[1]);
+  if (!c) { if (cap.textContent) { cap.textContent = ''; cap.className = ''; } return; }
+  const txt = c[2].slice(0, Math.floor((t - c[0]) * 30));
+  if (cap.textContent !== txt) cap.textContent = txt;
+  cap.className = c[3] || '';
+}
+function stepCutscene(dt) {
+  if (!cut.paused) cut.t += dt;
+  const t = cut.t;
+  for (const q of cut.parts) { q.life -= dt; q.x += q.vx * dt; q.y += q.vy * dt; q.vy += 50 * dt; }
+  cut.parts = cut.parts.filter((q) => q.life > 0);
+  if (t < CAMP_END && Math.random() < dt * 8) spark(104 + (Math.random() - 0.5) * 8, 130, '#ffb347');
+  for (let i = 0; i < ITEM_T.length; i++) {
+    const key = 'item' + i;
+    if (t >= ITEM_T[i] && !cut.flags[key]) { cut.flags[key] = true; sfx('pop'); }
+    if (t >= ITEM_T[i] + ITEM_DUR && !cut.flags[key + 'l']) { cut.flags[key + 'l'] = true; for (let k = 0; k < 6; k++) spark(69, 134, '#ffe45e', -25); }
+  }
+  drawCutscene(t);
+  updateCaption(t);
+  if (t >= CUT_END) endIntro();
+}
+function startIntro() {
+  resetState();
+  S.state = 'cutscene';
+  overlay.hidden = true;
+  cut.t = 0; cut.paused = false; cut.parts = []; cut.flags = {};
+  document.body.classList.add('cut');
+  $('caption').hidden = false; $('caption').textContent = ''; $('skip').hidden = false;
+}
+function endIntro() {
+  markIntro();
+  document.body.classList.remove('cut');
+  $('caption').hidden = true; $('caption').textContent = ''; $('skip').hidden = true;
+  newGame();
+}
+$('skip').addEventListener('click', () => { unlockAudio(); endIntro(); });
+
 /* ───────────────────────── layout & loop ───────────────────────── */
 function layout() {
   const stage = $('stage');
@@ -1143,9 +1421,12 @@ function frame(now) {
   last = now;
   saveTimer += dt;
   if (saveTimer >= 1) { saveTimer = 0; saveRun(); }
-  if (S.state === 'ready' || S.state === 'wave') for (let i = 0; i < S.speed; i++) update(dt);
-  else S.time += dt;
-  render();
+  if (S.state === 'cutscene') stepCutscene(dt);
+  else {
+    if (S.state === 'ready' || S.state === 'wave') for (let i = 0; i < S.speed; i++) update(dt);
+    else S.time += dt;
+    render();
+  }
   refreshUI();
   requestAnimationFrame(frame);
 }
@@ -1156,7 +1437,7 @@ if (savedRun) showResume(savedRun); else { clearRun(); showTitle(); }
 requestAnimationFrame(frame);
 
 if (location.search.includes('debug')) {
-  window.__td = { S, TOWERS, WAVES, build, startWave, upgrade, sell, canBuild, newGame, isPath, saveRun, RUN_KEY, setAuto, SPR, PLATE, setSpeed: (n) => { S.speed = n; }, COLS, ROWS };
+  window.__td = { S, TOWERS, WAVES, build, startWave, upgrade, sell, canBuild, newGame, isPath, saveRun, RUN_KEY, setAuto, startIntro, endIntro, cut, CUT_END, seek: (t) => { cut.paused = true; cut.t = t; cut.parts = []; }, SPR, PLATE, setSpeed: (n) => { S.speed = n; }, COLS, ROWS };
 }
 })();
 </script>
