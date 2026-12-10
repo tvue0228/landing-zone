@@ -19,10 +19,19 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none
   width:var(--w,320px);padding:10px 0 8px;font-size:8px;flex-shrink:0;
 }
 #back{color:#7c6faa;text-decoration:none;font-size:7px;white-space:nowrap;}
-#stats{display:flex;gap:10px;align-items:center;}
-.stat{display:flex;align-items:center;gap:4px;color:#fff;}
-.stat img{width:14px;height:14px;image-rendering:pixelated;}
-#mute{font-size:9px;color:#7c6faa;padding:2px 4px;}
+#top{padding:8px 0 6px;}
+#mute{font-size:7px;color:#9a8fc4;padding:4px 0;}
+#hud{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;width:var(--w,320px);flex-shrink:0;padding-bottom:8px;}
+.hs{display:flex;align-items:center;justify-content:center;gap:8px;background:#1a1740;border:2px solid #2a2560;border-radius:4px;padding:6px 4px;min-width:0;}
+.hs img{width:20px;height:20px;image-rendering:pixelated;flex-shrink:0;}
+.hs small{display:block;font-size:6px;color:#9a8fc4;margin-bottom:4px;}
+.hs b{display:block;font-weight:normal;font-size:13px;color:#fff;}
+.hs.gold b{color:#ffe45e;}
+.hs.lives b{color:#ff8fa3;}
+.hs.wave b{color:#8be9fd;}
+.hs.up{border-color:#ffe45e;}
+.hs.down{border-color:#ff6b6b;}
+.hs.low b{color:#ff4d4d;}
 #stage{flex:1;min-height:0;width:100%;display:flex;align-items:center;justify-content:center;}
 #wrap{position:relative;line-height:0;box-shadow:0 0 0 2px #2a2560,0 0 0 4px #0a0818,0 8px 30px #000a;}
 #c{display:block;image-rendering:pixelated;touch-action:none;background:#4b9b4f;}
@@ -47,8 +56,9 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none
 .btn.red{background:#dc2626;box-shadow:0 3px 0 #7f1d1d;}
 .btn.gray{background:#475569;box-shadow:0 3px 0 #1e293b;}
 #toast{
-  position:absolute;left:0;right:0;top:34%;text-align:center;font-size:9px;color:#fff;
-  text-shadow:2px 2px 0 #000;pointer-events:none;opacity:0;transition:opacity .25s;line-height:1.6;
+  position:absolute;left:0;right:0;top:36%;text-align:center;font-size:13px;color:#ffe45e;
+  text-shadow:2px 0 0 #000,-2px 0 0 #000,0 2px 0 #000,0 -2px 0 #000,2px 2px 0 #000,-2px -2px 0 #000,2px -2px 0 #000,-2px 2px 0 #000;
+  pointer-events:none;opacity:0;transition:opacity .25s;line-height:1.7;
 }
 #toast.on{opacity:1;}
 #bottom{
@@ -81,12 +91,12 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none
 <body>
   <div id="top">
     <a href="../../" id="back">← R&amp;D Lab</a>
-    <div id="stats">
-      <div class="stat"><img id="icHeart" alt=""><b id="lives">20</b></div>
-      <div class="stat"><img id="icCoin" alt=""><b id="gold">0</b></div>
-      <div class="stat">W<b id="wave">0/15</b></div>
-    </div>
-    <button id="mute" aria-label="Toggle sound">♪</button>
+    <button id="mute" aria-label="Toggle sound">♪ SOUND</button>
+  </div>
+  <div id="hud">
+    <div class="hs lives"><img id="icHeart" alt=""><div><small>LIVES</small><b id="lives">20</b></div></div>
+    <div class="hs gold" id="goldBox"><img id="icCoin" alt=""><div><small>GOLD</small><b id="gold">0</b></div></div>
+    <div class="hs wave"><div><small>WAVE</small><b id="wave">0/15</b></div></div>
   </div>
   <div id="stage">
     <div id="wrap">
@@ -603,7 +613,7 @@ function startWave() {
   S.waveTime = 0;
   S.state = 'wave';
   sfx('wave');
-  toast(S.wave === WAVES.length ? 'FINAL WAVE!' : 'WAVE ' + S.wave);
+  toast(S.wave === WAVES.length ? 'FINAL WAVE!' : 'WAVE ' + S.wave + ' / ' + WAVES.length);
 }
 function hurt(e, amount) {
   if (e.dead) return;
@@ -735,7 +745,7 @@ function update(dt) {
     S.gold += bonus;
     if (S.wave >= WAVES.length) return finish(true);
     S.state = 'ready';
-    toast('WAVE ' + S.wave + ' CLEAR  +' + bonus);
+    toast('WAVE ' + S.wave + ' CLEAR!\n+' + bonus + ' GOLD');
   }
 }
 function finish(win) {
@@ -886,7 +896,7 @@ for (const [k, d] of Object.entries(TOWERS)) {
 let toastTimer = 0;
 function toast(msg) {
   const el = $('toast');
-  el.textContent = msg; el.classList.add('on');
+  el.innerHTML = msg.replace(/\n/g, '<br>'); el.classList.add('on');
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => el.classList.remove('on'), 1600);
 }
@@ -979,7 +989,7 @@ function sell(t) {
   sfx('place');
 }
 
-let uiKey = '';
+let uiKey = '', prevGold = START_GOLD, goldTimer = 0;
 function refreshUI() {
   const t = S.sel;
   const key = [S.lives, S.gold, S.wave, S.state, S.speed, S.armed, t && t.c + ',' + t.r, t && t.lv, t && S.towers.includes(t)].join('|');
@@ -987,6 +997,15 @@ function refreshUI() {
   uiKey = key;
   $('lives').textContent = S.lives;
   $('gold').textContent = S.gold;
+  document.querySelector('.hs.lives').classList.toggle('low', S.lives <= 5);
+  if (S.gold !== prevGold) {
+    const box = $('goldBox');
+    box.classList.remove('up', 'down');
+    box.classList.add(S.gold > prevGold ? 'up' : 'down');
+    clearTimeout(goldTimer);
+    goldTimer = setTimeout(() => box.classList.remove('up', 'down'), 350);
+    prevGold = S.gold;
+  }
   $('wave').textContent = S.wave + '/' + WAVES.length;
   speedBtn.textContent = S.speed + 'x';
   for (const b of shop.children) {
@@ -1012,7 +1031,10 @@ info.addEventListener('pointerdown', () => unlockAudio());
 function layout() {
   const stage = $('stage');
   const aw = stage.clientWidth - 16, ah = stage.clientHeight - 16;
-  const scale = Math.max(1, Math.min(4, Math.floor(Math.min(aw / W, ah / H))));
+  // Largest scale that fits and maps to whole device pixels (keeps pixel art crisp; half steps on 2x screens).
+  const raw = Math.min(4, Math.min(aw / W, ah / H)), dpr = window.devicePixelRatio || 1;
+  let scale = 1;
+  for (let c = Math.floor(raw * 2) / 2; c >= 1; c -= 0.5) if (Math.abs(c * dpr - Math.round(c * dpr)) < 1e-6) { scale = c; break; }
   canvas.style.width = W * scale + 'px'; canvas.style.height = H * scale + 'px';
   document.documentElement.style.setProperty('--w', Math.max(W * scale, 300) + 'px');
 }
