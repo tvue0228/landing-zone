@@ -504,7 +504,7 @@ const ENEMIES = {
   bat: { hp: 18, spd: 44, gold: 4, dmg: 1 },
   goblin: { hp: 65, spd: 28, gold: 6, dmg: 1 },
   golem: { hp: 240, spd: 17, gold: 14, dmg: 2 },
-  boss: { hp: 1400, spd: 15, gold: 60, dmg: 5 },
+  boss: { hp: 1200, spd: 15, gold: 60, dmg: 5 },
 };
 /* Predefined waves: [type, count, seconds between spawns] groups, played in order. */
 const WAVES = [
@@ -585,7 +585,7 @@ function sfx(name) {
 
 /* ───────────────────────── gameplay ───────────────────────── */
 function spawn(type) {
-  const d = ENEMIES[type], mul = 1 + (S.wave - 1) * 0.2;
+  const d = ENEMIES[type], mul = 1 + (S.wave - 1) * 0.15;
   S.enemies.push({
     id: S.nextId++, type, def: d, hp: d.hp * mul, max: d.hp * mul, d: 0, slow: 0, flash: 0, dead: false,
     x: pts[0].x, y: pts[0].y, face: 1, phase: Math.random() * 6,
@@ -731,7 +731,7 @@ function update(dt) {
 
   if (S.lives <= 0) return finish(false);
   if (S.state === 'wave' && S.queue.length === 0 && S.enemies.length === 0) {
-    const bonus = 15 + S.wave * 2;
+    const bonus = 20 + S.wave * 3;
     S.gold += bonus;
     if (S.wave >= WAVES.length) return finish(true);
     S.state = 'ready';
