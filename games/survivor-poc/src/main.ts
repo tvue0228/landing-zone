@@ -34,8 +34,8 @@ if (!webglAvailable()) {
   const params = new URLSearchParams(location.search);
   if (params.has('bot')) {
     sfx.setMuted(true);
-    game.start();
+    game.start(params.get('mode') === 'waves' ? 'waves' : 'endless');
   } else {
-    ui.showTitle(() => game.start());
+    ui.showTitle((mode) => game.start(mode));
   }
 }

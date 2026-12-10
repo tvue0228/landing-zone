@@ -5,7 +5,7 @@ import type { InputState } from './input';
  * Dev-only helpers, enabled with query flags:
  *   ?debug          expose window.__game (state snapshots for tests)
  *   ?timescale=N    run N simulation steps per frame
- *   ?bot            autopilot: kite away from the horde, auto-click the first upgrade
+ *   ?bot            autopilot: kite away from the horde, auto-click the first upgrade (add &mode=waves for Waves)
  */
 export function installDebug(game: Game, params: URLSearchParams): void {
   if (!params.has('debug') && !params.has('bot')) return;

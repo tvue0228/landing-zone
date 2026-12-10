@@ -26,16 +26,18 @@ import {
 import { sfx } from './audio';
 import type { InputState } from './input';
 import { t } from './i18n';
+import { WAVES, WAVE_DIFFICULTY_STEP, WAVE_MAX_TIME, mulberry32, waveQueue, WAVES_SEED, type Kind, type Mode } from './modes';
 import type { UI } from './ui';
 import { baseStats, rollChoices, xpForLevel, type Stats } from './upgrades';
 
 const HALF = 40; // arena half-size
-const WIN_TIME = 180;
 const MAX_ENEMIES = 260;
 const MAX_PROJ = 160;
 const MAX_GEMS = 400;
 const MAX_PARTS = 300;
 const SPAWN_RADIUS = 30;
+/** Endless mode: spawns per second stop growing here so the field stays readable. */
+const MAX_SPAWN_RATE = 10;
 const NOVA_CD = 18;
 const NOVA_RADIUS = 9;
 const FIRE_RANGE = 24;
@@ -59,6 +61,7 @@ export class Game {
   timescale = 1;
 
   state: State = 'title';
+  mode: Mode = 'endless';
   time = 0;
   kills = 0;
   level = 1;
@@ -73,6 +76,12 @@ export class Game {
   private invuln = 0;
   private fireTimer = 0;
   private spawnAcc = 0;
+  private rnd: () => number = Math.random;
+  /** Waves mode: waves started so far, kinds still to spawn in the current wave, and its timers. */
+  private wave = 0;
+  private queue: Kind[] = [];
+  private waveTimer = 0;
+  private waveStart = 0;
   private nextId = 1;
   private enemies: Enemy[] = [];
   private projs: Proj[] = [];
@@ -191,7 +200,8 @@ export class Game {
     this.camera.lookAt(this.px, 0, this.pz);
   }
 
-  start(): void {
+  start(mode: Mode): void {
+    this.mode = mode;
     this.reset();
     this.state = 'play';
     this.ui.closeScreen();
@@ -209,6 +219,12 @@ export class Game {
     this.invuln = 0;
     this.fireTimer = 0;
     this.spawnAcc = 0;
+    this.wave = 0;
+    this.queue = [];
+    this.waveTimer = 0;
+    this.waveStart = 0;
+    // Waves mode is seeded so the predefined spawn pattern is the same every run.
+    this.rnd = this.mode === 'waves' ? mulberry32(WAVES_SEED) : Math.random;
     this.enemies.length = this.projs.length = this.gems.length = this.parts.length = 0;
     this.novaAnim = -1;
     this.novaRing.visible = false;
@@ -238,7 +254,8 @@ export class Game {
     this.movePlayer(dt);
     if (this.input.consumeNova() && this.novaCd === 0) this.castNova();
     this.autoFire(dt);
-    this.spawn(dt);
+    if (this.mode === 'endless') this.spawnEndless(dt);
+    else this.spawnWaves(dt);
     this.updateEnemies(dt);
     this.updateProjectiles(dt);
     this.updateGems(dt);
@@ -246,7 +263,7 @@ export class Game {
     this.updateNova(dt);
 
     if (this.stats.hp <= 0) return this.finish(false);
-    if (this.time >= WIN_TIME) return this.finish(true);
+    if (this.mode === 'waves' && this.wave === WAVES.length && this.queue.length === 0 && this.enemies.length === 0) return this.finish(true);
     if (this.xp >= xpForLevel(this.level)) this.levelUp();
   }
 
@@ -294,22 +311,57 @@ export class Game {
     sfx.shoot();
   }
 
-  private spawn(dt: number): void {
-    this.spawnAcc += dt * (0.8 + this.time / 40);
+  private createEnemy(kind: Kind, diff: number): Enemy {
+    const a = this.rnd() * Math.PI * 2;
+    const hp = 12 + diff * 0.12;
+    const speed = 2.3 + this.rnd() * 0.7 + Math.min(diff * 0.012, 1.8);
+    const base: Enemy = { id: this.nextId++, x: this.px + Math.cos(a) * SPAWN_RADIUS, z: this.pz + Math.sin(a) * SPAWN_RADIUS, hp, speed, r: 0.75, dmg: 6 + diff / 30, xp: 1, flash: 0, color: ENEMY_COLORS.basic, phase: this.rnd() * 6 };
+    let e = base;
+    if (kind === 'tank') e = { ...base, hp: hp * 3.2, speed: speed * 0.7, r: 1.25, dmg: base.dmg * 1.6, xp: 3, color: ENEMY_COLORS.tank };
+    else if (kind === 'fast') e = { ...base, hp: hp * 0.6, speed: speed * 1.55, r: 0.55, color: ENEMY_COLORS.fast };
+    e.x = Math.max(-HALF - 6, Math.min(HALF + 6, e.x));
+    e.z = Math.max(-HALF - 6, Math.min(HALF + 6, e.z));
+    return e;
+  }
+
+  /** Endless: spawn rate and enemy stats keep growing with time. */
+  private spawnEndless(dt: number): void {
+    this.spawnAcc += dt * Math.min(0.8 + this.time / 40, MAX_SPAWN_RATE);
     while (this.spawnAcc >= 1) {
       this.spawnAcc -= 1;
       if (this.enemies.length >= MAX_ENEMIES) continue;
-      const a = Math.random() * Math.PI * 2;
-      const roll = Math.random();
-      const hp = 12 + this.time * 0.12;
-      const speed = 2.3 + Math.random() * 0.7 + Math.min(this.time * 0.012, 1.8);
-      let e: Enemy = { id: this.nextId++, x: this.px + Math.cos(a) * SPAWN_RADIUS, z: this.pz + Math.sin(a) * SPAWN_RADIUS, hp, speed, r: 0.75, dmg: 6 + this.time / 30, xp: 1, flash: 0, color: ENEMY_COLORS.basic, phase: Math.random() * 6 };
-      if (this.time > 90 && roll < 0.14) e = { ...e, hp: hp * 3.2, speed: speed * 0.7, r: 1.25, dmg: e.dmg * 1.6, xp: 3, color: ENEMY_COLORS.tank };
-      else if (this.time > 35 && roll < 0.35) e = { ...e, hp: hp * 0.6, speed: speed * 1.55, r: 0.55, color: ENEMY_COLORS.fast };
-      e.x = Math.max(-HALF - 6, Math.min(HALF + 6, e.x));
-      e.z = Math.max(-HALF - 6, Math.min(HALF + 6, e.z));
-      this.enemies.push(e);
+      const roll = this.rnd();
+      const kind: Kind = this.time > 90 && roll < 0.14 ? 'tank' : this.time > 35 && roll < 0.35 ? 'fast' : 'basic';
+      this.enemies.push(this.createEnemy(kind, this.time));
     }
+  }
+
+  /** Waves: predefined spawn lists (see modes.ts). The next wave starts once the field is clear or after WAVE_MAX_TIME. */
+  private spawnWaves(dt: number): void {
+    if (this.queue.length === 0 && this.wave < WAVES.length) {
+      if (this.wave === 0 || this.enemies.length === 0 || this.time - this.waveStart >= WAVE_MAX_TIME) {
+        this.queue = waveQueue(this.wave);
+        this.wave++;
+        this.waveStart = this.time;
+        this.waveTimer = 0;
+        sfx.waveStart();
+      }
+    }
+    if (this.queue.length === 0) return;
+    this.waveTimer -= dt;
+    while (this.waveTimer <= 0 && this.queue.length) {
+      if (this.enemies.length >= MAX_ENEMIES) {
+        this.waveTimer = 0;
+        return;
+      }
+      this.waveTimer += WAVES[this.wave - 1].interval;
+      this.enemies.push(this.createEnemy(this.queue.shift()!, (this.wave - 1) * WAVE_DIFFICULTY_STEP));
+    }
+  }
+
+  private subLabel(): string {
+    if (this.mode !== 'waves' || this.wave === 0) return '';
+    return `${t('wave')} ${this.wave}/${WAVES.length} · ${this.queue.length + this.enemies.length} ${t('left')}`;
   }
 
   private updateEnemies(dt: number): void {
@@ -488,7 +540,11 @@ export class Game {
     if (win) sfx.win();
     else sfx.lose();
     this.ui.showHud(false);
-    this.ui.showEnd(win, this.time, this.kills, () => this.start());
+    this.ui.showEnd(
+      { win, mode: this.mode, time: this.time, kills: this.kills, wave: this.wave },
+      () => this.start(this.mode),
+      () => this.ui.showTitle((m) => this.start(m)),
+    );
   }
 
   // ---- rendering ----------------------------------------------------------
@@ -537,7 +593,7 @@ export class Game {
     this.renderer.render(this.scene, this.camera);
 
     if (this.state === 'play') {
-      this.ui.update({ hp: this.stats.hp, maxHp: this.stats.maxHp, xp: this.xp, xpNeed: xpForLevel(this.level), level: this.level, kills: this.kills, time: this.time, novaReady: 1 - this.novaCd / NOVA_CD });
+      this.ui.update({ hp: this.stats.hp, maxHp: this.stats.maxHp, xp: this.xp, xpNeed: xpForLevel(this.level), level: this.level, kills: this.kills, time: this.time, novaReady: 1 - this.novaCd / NOVA_CD, sub: this.subLabel() });
     }
   }
 
@@ -557,6 +613,6 @@ export class Game {
 
   /** Test/debug accessors (exposed only with ?debug). */
   debugSnapshot() {
-    return { state: this.state, time: this.time, kills: this.kills, level: this.level, hp: this.stats.hp, enemies: this.enemies.length, projs: this.projs.length, gems: this.gems.length, px: this.px, pz: this.pz, enemyPositions: this.enemies.map((e) => [e.x, e.z] as const) };
+    return { state: this.state, time: this.time, kills: this.kills, level: this.level, mode: this.mode, wave: this.wave, queued: this.queue.length, hp: this.stats.hp, enemies: this.enemies.length, projs: this.projs.length, gems: this.gems.length, px: this.px, pz: this.pz, enemyPositions: this.enemies.map((e) => [e.x, e.z] as const) };
   }
 }

@@ -4,8 +4,14 @@ A proof-of-concept 3D "survivor" game in the browser, built to mirror the tech s
 production site. It uses original placeholder art (primitive shapes) and synthesized sound; no third-party code or
 assets are copied.
 
-**Play:** survive 3 minutes. Move, let your bolts auto-fire, collect gems, pick upgrades on level-up, and use Nova
-(Space / on-screen button) to clear the crowd.
+**Play:** move, let your bolts auto-fire, collect gems, pick upgrades on level-up (damage, fire rate, multi-shot,
+speed, magnet, HP, regeneration, piercing), and use Nova (Space / on-screen button) to clear the crowd. Two modes:
+
+- **Endless** - no time limit; spawn rate and enemy stats keep growing (spawn rate is capped). Score is time survived.
+- **Waves** - 10 predefined waves (`WAVES` in `src/modes.ts`) with fixed enemy counts/types and a seeded spawn order.
+  Clear the last wave to win; score is the fastest clear. The next wave starts when the field is clear or after 40 s.
+
+Each mode keeps its own best in `localStorage`.
 
 ## Run it
 
@@ -40,9 +46,9 @@ move and tap the Nova button.
 |---|---|
 | `?debug` | Exposes `window.__game` (`debugSnapshot()`) |
 | `?timescale=N` | Runs N simulation steps per frame (max 20) |
-| `?bot` | Autopilot that kites the horde and auto-picks upgrades; handy for balance and smoke tests |
+| `?bot` | Autopilot that kites the horde and auto-picks upgrades; add `&mode=waves` for Waves mode. Handy for balance and smoke tests |
 
-Example: `http://localhost:5173/?bot&timescale=6` plays a full run in under a minute.
+Example: `http://localhost:5173/?bot&mode=waves&timescale=10` plays a Waves run in under a minute.
 
 ## Not in the PoC (ideas)
 

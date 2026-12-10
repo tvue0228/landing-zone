@@ -15,6 +15,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); c
 .hidden { display: none !important; }
 
 .hud-top { position: absolute; top: 12px; left: 12px; right: 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.hud-center { text-align: center; }
+.hud-sub { font-size: 14px; font-weight: 600; color: var(--muted); text-shadow: 0 2px 6px #000a; min-height: 20px; }
 .hud-time { font: 700 28px system-ui; text-shadow: 0 2px 6px #000a; }
 .hud-chip { background: #0007; border-radius: 14px; padding: 4px 12px; font-weight: 700; min-width: 64px; text-align: center; }
 .bars { position: absolute; left: 12px; right: 12px; bottom: 12px; display: grid; gap: 6px; max-width: 520px; margin: 0 auto; }
@@ -44,5 +46,5 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); c
 .chip { background: #fff1; border: 1px solid #fff3; border-radius: 16px; padding: 6px 14px; }
 .chip.on { background: var(--accent); border-color: var(--accent); }
 .choices { display: grid; gap: 8px; }
-.choice { display: grid; gap: 2px; text-align: left; background: #fff1; border: 1px solid #fff3; border-radius: 14px; padding: 12px 14px; }
-.choice:hover, .choice:focus-visible { border-color: var(--accent); background: #fff2; }
+.choice, .mode { display: grid; gap: 2px; text-align: left; background: #fff1; border: 1px solid #fff3; border-radius: 14px; padding: 12px 14px; }
+.choice:hover, .choice:focus-visible, .mode:hover, .mode:focus-visible { border-color: var(--accent); background: #fff2; }

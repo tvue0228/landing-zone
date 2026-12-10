@@ -55,6 +55,7 @@ class Sfx {
   hurt(): void { this.blip(220, 60, 0.25, 'sawtooth', 0.22); }
   nova(): void { this.blip(90, 700, 0.45, 'triangle', 0.3); this.blip(700, 90, 0.5, 'sine', 0.2, 0.05); }
   levelUp(): void { [523, 659, 784, 1047].forEach((f, i) => this.blip(f, f, 0.12, 'square', 0.14, i * 0.09)); }
+  waveStart(): void { this.blip(330, 660, 0.25, 'triangle', 0.16); }
   win(): void { [523, 659, 784, 1047, 1319].forEach((f, i) => this.blip(f, f, 0.18, 'triangle', 0.2, i * 0.12)); }
   lose(): void { [392, 330, 262, 196].forEach((f, i) => this.blip(f, f * 0.8, 0.22, 'sawtooth', 0.16, i * 0.16)); }
 }
