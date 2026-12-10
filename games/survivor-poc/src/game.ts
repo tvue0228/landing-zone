@@ -233,6 +233,7 @@ export class Game {
     this.time += dt;
     this.invuln = Math.max(0, this.invuln - dt);
     this.novaCd = Math.max(0, this.novaCd - dt);
+    this.stats.hp = Math.min(this.stats.maxHp, this.stats.hp + this.stats.regen * dt);
 
     this.movePlayer(dt);
     if (this.input.consumeNova() && this.novaCd === 0) this.castNova();
