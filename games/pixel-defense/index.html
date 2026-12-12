@@ -3,30 +3,36 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0a0818">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Pixel Defense</title>
 <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
 <style>
 *,*::before,*::after{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
-html,body{height:100%;overflow:hidden;background:#0a0818;}
+html,body{height:100%;overflow:hidden;background:#0a0818;overscroll-behavior:none;}
 body{
+  position:fixed;inset:0; /* pinned to the visible viewport: no rubber-banding, no pull-to-refresh */
   display:flex;flex-direction:column;align-items:center;
   font-family:'Press Start 2P',monospace;color:#e2d9f3;
-  user-select:none;-webkit-user-select:none;touch-action:manipulation;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+  user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation;
 }
 button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none;}
 [hidden]{display:none !important;}
 #top{
+  position:relative;z-index:30; /* stays tappable above the menu overlay */
   display:flex;align-items:center;justify-content:space-between;gap:6px;
-  width:var(--w,320px);padding:10px 0 8px;font-size:8px;flex-shrink:0;
+  width:var(--w,320px);font-size:8px;flex-shrink:0;
 }
-#back{color:#7c6faa;text-decoration:none;font-size:7px;white-space:nowrap;}
-#top{padding:8px 0 6px;}
-#mute{font-size:7px;color:#9a8fc4;padding:4px 0;}
+#back{color:#8a7dba;text-decoration:none;font-size:9px;white-space:nowrap;display:flex;align-items:center;min-height:40px;padding-right:12px;}
+#mute{font-size:9px;color:#b3a8dd;min-height:40px;padding:0 0 0 12px;}
 #hud{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;width:var(--w,320px);flex-shrink:0;padding-bottom:8px;}
 .hs{display:flex;align-items:center;justify-content:center;gap:8px;background:#1a1740;border:2px solid #2a2560;border-radius:4px;padding:6px 4px;min-width:0;}
 .hs img{width:20px;height:20px;image-rendering:pixelated;flex-shrink:0;}
-.hs small{display:block;font-size:6px;color:#9a8fc4;margin-bottom:4px;}
-.hs b{display:block;font-weight:normal;font-size:13px;color:#fff;}
+.hs small{display:block;font-size:7px;color:#a79dd0;margin-bottom:4px;}
+.hs b{display:block;font-weight:normal;font-size:14px;color:#fff;}
 .hs.gold b{color:#ffe45e;}
 .hs.lives b{color:#ff8fa3;}
 .hs.wave b{color:#8be9fd;}
@@ -36,28 +42,32 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none
 #stage{flex:1;min-height:0;width:100%;display:flex;align-items:center;justify-content:center;}
 #wrap{position:relative;line-height:0;box-shadow:0 0 0 2px #2a2560,0 0 0 4px #0a0818,0 8px 30px #000a;}
 #c{display:block;image-rendering:pixelated;touch-action:none;background:#4b9b4f;}
+/* Menus cover the whole screen (not just the small canvas) so they get big, thumb-sized controls; they scroll if a phone is too short. */
 #overlay{
-  position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
-  background:rgba(10,8,24,.82);line-height:1.5;text-align:center;padding:12px;
+  position:fixed;inset:0;z-index:20;display:flex;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;
+  background:rgba(10,8,24,.92);line-height:1.5;text-align:center;
+  padding:calc(env(safe-area-inset-top) + 46px) calc(env(safe-area-inset-right) + 14px) calc(env(safe-area-inset-bottom) + 16px) calc(env(safe-area-inset-left) + 14px);
 }
 #overlay[hidden]{display:none;}
-.card{display:flex;flex-direction:column;align-items:center;gap:12px;max-width:100%;}
-.card h1{font-size:15px;color:#ffd23f;text-shadow:2px 2px 0 #7a4a10;line-height:1.4;}
-.card h2{font-size:13px;}
-.card p{font-size:7px;color:#b7acd9;line-height:1.8;}
-.card .icons{display:flex;gap:6px;}
-.card.lvcard{gap:8px;width:100%;}
-.lvls{display:flex;flex-direction:column;gap:5px;width:100%;}
-.lvl{display:flex;align-items:center;gap:8px;text-align:left;background:#1a1740;border:2px solid #3b3380;border-radius:4px;padding:4px 6px;color:#fff;}
+.card{display:flex;flex-direction:column;align-items:center;gap:14px;width:min(100%,340px);margin:auto;}
+.card h1{font-size:24px;color:#ffd23f;text-shadow:3px 3px 0 #7a4a10;line-height:1.35;}
+.card h2{font-size:16px;line-height:1.4;}
+.card p{font-size:9px;color:#c4baE6;line-height:1.9;}
+.card .icons{display:flex;gap:8px;}
+.card .icons img{width:40px;height:40px;image-rendering:pixelated;}
+.card.lvcard{gap:10px;}
+.card .btn{min-width:200px;}
+.card .row{display:flex;gap:8px;justify-content:center;width:100%;max-width:290px;}
+.card .row .btn{min-width:0;flex:1;font-size:9px;padding:10px 6px;}
+.lvls{display:flex;flex-direction:column;gap:8px;width:100%;}
+.lvl{display:flex;align-items:center;gap:12px;text-align:left;background:#1a1740;border:2px solid #3b3380;border-radius:6px;padding:8px 12px;min-height:58px;color:#fff;width:100%;}
 .lvl:active{background:#2a2560;}
-.lvl img{width:20px;height:24px;image-rendering:pixelated;flex-shrink:0;border:1px solid #0a0818;}
-.lvl .n{display:block;font-size:8px;}
-.lvl .b{display:block;font-size:6px;color:#9a8fc4;margin-top:3px;}
+.lvl img{width:30px;height:36px;image-rendering:pixelated;flex-shrink:0;border:1px solid #0a0818;}
+.lvl .n{display:block;font-size:10px;}
+.lvl .b{display:block;font-size:8px;color:#a79dd0;margin-top:5px;}
 .lvl .b.won{color:#4ade80;}
-.card .row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;}
-.card .icons img{width:32px;height:32px;image-rendering:pixelated;}
 .btn{
-  background:#7c3aed;color:#fff;font-size:9px;padding:10px 14px;border-radius:4px;
+  background:#7c3aed;color:#fff;font-size:10px;padding:10px 16px;min-height:44px;border-radius:6px;
   box-shadow:0 3px 0 #4c1d95;
 }
 .btn:active{transform:translateY(2px);box-shadow:0 1px 0 #4c1d95;}
@@ -72,49 +82,83 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none
 }
 #toast.on{opacity:1;}
 #bottom{
-  width:var(--w,320px);flex-shrink:0;padding:10px 0 calc(10px + env(safe-area-inset-bottom));
+  width:var(--w,320px);flex-shrink:0;padding:8px 0 calc(10px + env(safe-area-inset-bottom));
   display:flex;flex-direction:column;gap:8px;
 }
-#shop,#info{height:64px;}
+#shop,#info{height:74px;}
 #shop{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;}
 .tb{
-  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
-  background:#1a1740;border:2px solid #2a2560;border-radius:4px;font-size:6px;padding:4px 0;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
+  background:#1a1740;border:2px solid #2a2560;border-radius:6px;font-size:7px;padding:4px 0;
 }
-.tb img{width:28px;height:28px;image-rendering:pixelated;}
-.tb i{font-style:normal;color:#ffd23f;font-size:7px;}
+.tb img{width:30px;height:30px;image-rendering:pixelated;}
+.tb i{font-style:normal;color:#ffd23f;font-size:9px;}
 .tb.armed{border-color:#ffd23f;background:#2d2760;}
 .tb.poor{opacity:.8;border-style:dashed;}
 .tb.poor i{color:#ff7a7a;}
-#info{display:flex;align-items:center;gap:8px;background:#1a1740;border:2px solid #2a2560;border-radius:4px;padding:6px 8px;}
+#info{display:flex;align-items:center;gap:8px;background:#1a1740;border:2px solid #2a2560;border-radius:6px;padding:6px;}
 #info[hidden]{display:none;}
 #info img{width:32px;height:32px;image-rendering:pixelated;flex-shrink:0;}
-#info .txt{flex:1;font-size:6px;line-height:1.9;min-width:0;}
-#info .txt b{font-size:7px;color:#fff;font-weight:normal;}
-#info .acts{display:flex;flex-direction:column;gap:4px;}
-#info .acts .btn{font-size:6px;padding:5px 7px;box-shadow:0 2px 0 #4c1d95;}
+#info .txt{flex:1;font-size:7px;line-height:1.9;min-width:0;}
+#info .txt b{font-size:8px;color:#fff;font-weight:normal;}
+#info .acts{display:flex;gap:6px;align-self:stretch;}
+#info .acts .btn{height:100%;min-height:0;min-width:58px;width:58px;font-size:9px;padding:2px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;line-height:1.2;box-shadow:0 2px 0 #4c1d95;}
+#info .acts .btn.green{box-shadow:0 2px 0 #14532d;}
 #info .acts .btn.red{box-shadow:0 2px 0 #7f1d1d;}
+#info .acts .btn b{font-weight:normal;font-size:10px;color:#ffe45e;}
 #ctrl{display:flex;gap:8px;}
-#go{flex:1;padding:12px 8px;}
+#go{flex:1;min-width:0;padding:12px 6px;font-size:10px;line-height:1.35;}
 /* Disabled buttons: flat, dark and clearly inert, but with readable text (colour specificity beats .btn.green etc.) */
 .btn:disabled,.btn.green:disabled,.btn.red:disabled,.btn.gray:disabled{
   background:#241f4a;color:#c9c0ee;box-shadow:none;transform:none;cursor:not-allowed;outline:2px solid #3b3558;outline-offset:-2px;
 }
+#info .acts .btn:disabled b{color:#c9c0ee;}
 /* While a wave runs the Start button becomes a progress readout */
 #go.busy{
   color:#fff;cursor:default;text-shadow:1px 1px 0 #000;
   background:linear-gradient(90deg,#4c3a9c var(--p,0%),#241f4a var(--p,0%));
 }
 #speed{min-width:54px;}
-#auto{min-width:64px;font-size:8px;}
+#auto{min-width:66px;font-size:9px;}
+/* Short portrait phones (SE-class): tighten chrome so the board stays as big as possible */
+@media (orientation:portrait) and (max-height:700px){
+  #hud{padding-bottom:6px;gap:5px;}
+  .hs{padding:4px;}
+  #shop,#info{height:68px;}
+  #bottom{gap:6px;padding-top:6px;}
+}
+/* Phones in landscape: board on the left, all controls in a column on the right */
+@media (orientation:landscape) and (max-height:560px){
+  #overlay{padding-top:calc(env(safe-area-inset-top) + 40px);}
+  .card.lvcard{width:min(100%,640px);}
+  .lvls{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+  .lvl{min-height:52px;padding:6px 10px;}
+  body{
+    display:grid;grid-template-columns:minmax(0,1fr) minmax(230px,300px);grid-template-rows:auto auto 1fr auto;
+    grid-template-areas:"stage top" "stage hud" "stage ." "stage bottom";column-gap:12px;align-items:stretch;
+    padding-left:max(10px,env(safe-area-inset-left));padding-right:max(10px,env(safe-area-inset-right));
+  }
+  #stage{grid-area:stage;width:auto;}
+  #top{grid-area:top;width:auto;}
+  #hud{grid-area:hud;width:auto;}
+  #bottom{grid-area:bottom;width:auto;padding-bottom:calc(8px + env(safe-area-inset-bottom));}
+  #shop{grid-template-columns:1fr 1fr;height:132px;gap:6px;}
+  #info{height:132px;flex-wrap:wrap;align-content:space-between;}
+  #info .txt{flex:1 1 calc(100% - 44px);}
+  #info .acts{flex:1 1 100%;height:56px;align-self:auto;}
+  #info .acts .btn{flex:1;width:auto;flex-direction:row;gap:8px;}
+  #ctrl{flex-wrap:wrap;}
+  #go{flex:1 1 100%;}
+  #auto,#speed{flex:1;}
+}
 #caption{
-  position:absolute;left:0;right:0;bottom:0;padding:18px 8px 10px;text-align:center;font-size:8px;line-height:1.8;color:#fff;
+  position:absolute;left:0;right:0;bottom:0;padding:18px 8px 10px;text-align:center;font-size:9px;line-height:1.8;color:#fff;
   background:linear-gradient(rgba(10,8,24,0),rgba(10,8,24,.88) 45%);pointer-events:none;text-shadow:1px 1px 0 #000;min-height:34px;
 }
 #caption:empty{background:none;}
 #caption.big{top:0;bottom:0;display:flex;align-items:center;justify-content:center;font-size:13px;color:#ffe45e;background:none;padding:0 10px;
   text-shadow:2px 2px 0 #7a4a10,-1px -1px 0 #000;}
-#skip{position:absolute;top:6px;right:6px;font-size:7px;padding:6px 8px;box-shadow:0 2px 0 #1e293b;opacity:.9;}
+#skip{position:absolute;top:6px;right:6px;font-size:9px;padding:8px 12px;min-height:40px;box-shadow:0 2px 0 #1e293b;opacity:.92;}
 #skip[hidden],#caption[hidden]{display:none;}
 body.cut #bottom,body.cut #hud{visibility:hidden;}
 </style>
@@ -720,7 +764,7 @@ function resetState() {
   Object.assign(S, {
     state: 'title', lives: START_LIVES, gold: START_GOLD, wave: 0, speed: 1, time: 0,
     towers: [], enemies: [], proj: [], parts: [], floats: [], fx: [], queue: [], waveTime: 0,
-    sel: null, armed: null, hover: null, shake: 0, nextId: 1, autoTimer: 0, waveTotal: 1,
+    sel: null, armed: null, hover: null, pending: null, shake: 0, nextId: 1, autoTimer: 0, waveTotal: 1,
   });
   for (const row of grid) row.fill(null);
 }
@@ -834,10 +878,12 @@ function tone(f, f2, dur, type, vol, delay = 0) {
   o.start(t0); o.stop(t0 + dur + 0.02);
 }
 const lastSfx = {};
+const VIBE = { place: 12, upgrade: [10, 40, 10], leak: 60, wave: 25, win: [60, 80, 60, 80, 120], lose: [200] };
 function sfx(name) {
   const now = performance.now();
   if (now - (lastSfx[name] || 0) < 45) return;
   lastSfx[name] = now;
+  if (!muted && navigator.vibrate && VIBE[name]) navigator.vibrate(VIBE[name]); // light haptics on phones that support it
   switch (name) {
     case 'shoot': tone(640, 300, 0.06, 'square', 0.04); break;
     case 'cannon': tone(140, 50, 0.18, 'sawtooth', 0.09); break;
@@ -1087,8 +1133,8 @@ function render() {
     ctx.fillStyle = '#ffd23f';
     ctx.fillRect(sel.c * T, sel.r * T, T, 1); ctx.fillRect(sel.c * T, sel.r * T + T - 1, T, 1);
     ctx.fillRect(sel.c * T, sel.r * T, 1, T); ctx.fillRect(sel.c * T + T - 1, sel.r * T, 1, T);
-  } else if (S.armed && S.hover) {
-    const { c, r } = S.hover, ok = canBuild(c, r), def = TOWERS[S.armed];
+  } else if (S.armed && (S.pending || S.hover)) {
+    const { c, r } = S.pending || S.hover, ok = canBuild(c, r), def = TOWERS[S.armed];
     ctx.fillStyle = ok ? 'rgba(80,255,120,.35)' : 'rgba(255,60,60,.4)';
     ctx.fillRect(c * T, r * T, T, T);
     if (ok) {
@@ -1097,6 +1143,13 @@ function render() {
       dotCircle(c * T + 8, r * T + 8, def.range * T, '#fff');
       ctx.globalAlpha = 0.7; drawTower(S.armed, c * T, r * T, 1, 0); ctx.globalAlpha = 1;
     }
+  }
+
+  // tile awaiting a confirming tap (touch)
+  if (S.pending && S.armed) {
+    ctx.fillStyle = Math.sin(S.time * 9) > 0 ? '#ffd23f' : '#fff';
+    const x = S.pending.c * T, y = S.pending.r * T;
+    ctx.fillRect(x, y, T, 1); ctx.fillRect(x, y + T - 1, T, 1); ctx.fillRect(x, y, 1, T); ctx.fillRect(x + T - 1, y, 1, T);
   }
 
   // towers
@@ -1261,9 +1314,9 @@ function newGame() {
   armDefault();
   saveRun();
 }
-function armDefault() { S.armed = null; S.sel = null; }
+function armDefault() { S.armed = null; S.sel = null; S.pending = null; }
 function arm(type) {
-  S.armed = type; S.sel = null;
+  S.armed = type; S.sel = null; S.pending = null;
 }
 function canBuild(c, r) {
   return c >= 0 && c < COLS && r >= 0 && r < ROWS && !isPath(c, r) && !blocked.has(c + ',' + r) && !grid[r][c];
@@ -1282,23 +1335,32 @@ function tileAt(e) {
   return { c: Math.floor((e.clientX - rect.left) / rect.width * COLS), r: Math.floor((e.clientY - rect.top) / rect.height * ROWS) };
 }
 canvas.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') S.hover = tileAt(e); });
-canvas.addEventListener('pointerleave', () => { S.hover = null; });
+canvas.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') S.hover = null; });
+let tapHinted = false;
+/* Touch: a fingertip hides the tile, so the first tap previews (range + ghost), a second tap on the same tile builds. Mouse builds on click. */
 canvas.addEventListener('pointerdown', (e) => {
   unlockAudio();
   if (S.state === 'title' || S.state === 'won' || S.state === 'lost' || S.state === 'cutscene') return;
-  const { c, r } = tileAt(e);
+  const { c, r } = tileAt(e), touch = e.pointerType !== 'mouse';
   S.hover = { c, r };
   if (c < 0 || c >= COLS || r < 0 || r >= ROWS) return;
   const t = grid[r][c];
-  if (t) { S.sel = t; S.armed = null; sfx('hit'); return; }
+  if (t) { S.sel = t; S.armed = null; S.pending = null; sfx('hit'); return; }
   if (S.armed) {
-    if (!canBuild(c, r)) { sfx('error'); return; }
+    if (!canBuild(c, r)) { sfx('error'); S.pending = null; return; }
     if (S.gold < TOWERS[S.armed].cost) { sfx('error'); toast('NOT ENOUGH GOLD'); return; }
+    if (touch && !(S.pending && S.pending.c === c && S.pending.r === r)) {
+      S.pending = { c, r }; sfx('hit');
+      if (!tapHinted) { tapHinted = true; toast('TAP AGAIN\nTO BUILD'); }
+      return;
+    }
+    S.pending = null;
     build(S.armed, c, r);
     if (S.gold < TOWERS[S.armed].cost) S.armed = null;
+    if (touch) S.hover = null;
     return;
   }
-  S.sel = null;
+  S.sel = null; S.pending = null;
 });
 goBtn.addEventListener('click', () => { unlockAudio(); startWave(); });
 speedBtn.addEventListener('click', () => { S.speed = S.speed % 3 + 1; });
@@ -1369,8 +1431,8 @@ function refreshUI() {
     const st = towerStat(t), def = TOWERS[t.type], max = t.lv >= MAX_LEVEL, cost = upgradeCost(t);
     info.innerHTML = '<img alt="" src="' + ICONS[t.type] + '"><div class="txt"><b>' + def.name + ' LV' + t.lv + '</b><br>DMG ' + Math.round(st.dmg) + '  RNG ' + (st.range / T).toFixed(1) + '<br>' +
       (t.type === 'cannon' ? 'SPLASH' : t.type === 'frost' ? 'SLOWS' : t.type === 'zap' ? 'CHAINS ' + def.chain : 'RAPID') + '</div><div class="acts">' +
-      '<button class="btn green" id="up"' + (max || S.gold < cost ? ' disabled' : '') + '>' + (max ? 'MAX' : 'UP ' + cost) + '</button>' +
-      '<button class="btn red" id="sl">SELL ' + sellValue(t) + '</button></div>';
+      '<button class="btn green" id="up"' + (max || S.gold < cost ? ' disabled' : '') + '><span>' + (max ? 'MAX' : 'UP') + '</span>' + (max ? '' : '<b>' + cost + '</b>') + '</button>' +
+      '<button class="btn red" id="sl"><span>SELL</span><b>' + sellValue(t) + '</b></button></div>';
     $('up').addEventListener('click', () => upgrade(t));
     $('sl').addEventListener('click', () => sell(t));
   }
@@ -1671,7 +1733,7 @@ $('skip').addEventListener('click', () => { unlockAudio(); endCutscene(); });
 /* ───────────────────────── layout & loop ───────────────────────── */
 function layout() {
   const stage = $('stage');
-  const aw = stage.clientWidth - 16, ah = stage.clientHeight - 16;
+  const aw = stage.clientWidth - 12, ah = stage.clientHeight - 12;
   // Largest scale that fits and maps to whole device pixels (keeps pixel art crisp; half steps on 2x screens).
   const raw = Math.min(4, Math.min(aw / W, ah / H)), dpr = window.devicePixelRatio || 1;
   const scale = Math.max(1, Math.floor(raw * dpr + 1e-6) / dpr); // whole device pixels per art pixel (any DPR, incl. 2.625)
@@ -1679,6 +1741,9 @@ function layout() {
   document.documentElement.style.setProperty('--w', Math.max(W * scale, 300) + 'px');
 }
 window.addEventListener('resize', layout);
+window.addEventListener('orientationchange', () => setTimeout(layout, 150));
+if (window.visualViewport) window.visualViewport.addEventListener('resize', layout);
+if (window.ResizeObserver) new ResizeObserver(layout).observe($('stage'));
 layout();
 setTimeout(layout, 300); // after web font / layout settles
 
