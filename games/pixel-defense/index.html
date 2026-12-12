@@ -46,6 +46,14 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none
 .card h2{font-size:13px;}
 .card p{font-size:7px;color:#b7acd9;line-height:1.8;}
 .card .icons{display:flex;gap:6px;}
+.card.lvcard{gap:8px;width:100%;}
+.lvls{display:flex;flex-direction:column;gap:5px;width:100%;}
+.lvl{display:flex;align-items:center;gap:8px;text-align:left;background:#1a1740;border:2px solid #3b3380;border-radius:4px;padding:4px 6px;color:#fff;}
+.lvl:active{background:#2a2560;}
+.lvl img{width:20px;height:24px;image-rendering:pixelated;flex-shrink:0;border:1px solid #0a0818;}
+.lvl .n{display:block;font-size:8px;}
+.lvl .b{display:block;font-size:6px;color:#9a8fc4;margin-top:3px;}
+.lvl .b.won{color:#4ade80;}
 .card .row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;}
 .card .icons img{width:32px;height:32px;image-rendering:pixelated;}
 .btn{
@@ -119,7 +127,7 @@ body.cut #bottom,body.cut #hud{visibility:hidden;}
   <div id="hud">
     <div class="hs lives"><img id="icHeart" alt=""><div><small>LIVES</small><b id="lives">20</b></div></div>
     <div class="hs gold" id="goldBox"><img id="icCoin" alt=""><div><small>GOLD</small><b id="gold">0</b></div></div>
-    <div class="hs wave"><div><small>WAVE</small><b id="wave">0/15</b></div></div>
+    <div class="hs wave"><div><small id="waveLbl">WAVE</small><b id="wave">0/15</b></div></div>
   </div>
   <div id="stage">
     <div id="wrap">
@@ -474,15 +482,16 @@ function makePlate() {
 }
 const PLATE = makePlate();
 
-/* ───────────────────────── map ───────────────────────── */
-const PATH_PTS = [[-1, 1], [8, 1], [8, 4], [1, 4], [1, 7], [8, 7], [8, 10], [-1, 10]];
-const pts = PATH_PTS.map(([c, r]) => ({ x: c * T + T / 2, y: r * T + T / 2 }));
-const cum = [0], segLen = [];
-for (let i = 0; i < pts.length - 1; i++) {
-  segLen.push(dist(pts[i].x, pts[i].y, pts[i + 1].x, pts[i + 1].y));
-  cum.push(cum[i] + segLen[i]);
-}
-const PATH_LEN = cum[cum.length - 1];
+/* ───────────────────────── map (rebuilt per level by loadLevel) ───────────────────────── */
+const THEMES = {
+  meadow: { g: ['#4a9a4e', '#459449'], gs: ['#56aa58', '#3c8841'], tuft: ['#6cc460', '#378443'], flowers: true, p: ['#d6ac6c', '#c4955a', '#e4c286', '#a9783b', '#bd8c4f'], pond: ['#2d6fb5', '#3f8fd6', '#7cc4f2'], tree: null },
+  desert: { g: ['#e0c27a', '#dbbc72'], gs: ['#ecd08c', '#c9a95e'], tuft: ['#8aa24a', '#5d7a2e'], flowers: false, p: ['#b9824a', '#a56f3b', '#cc9660', '#8a5a2e', '#9d6b3a'], pond: ['#2a8f8f', '#3fb5a8', '#8be0d2'], tree: ['#d8b24a', 0.5] },
+  snow: { g: ['#e8f1f8', '#dfeaf3'], gs: ['#ffffff', '#c3d6e6'], tuft: ['#b7cfe0', '#8fb0c8'], flowers: false, p: ['#9fb0c4', '#8a9bb0', '#b5c4d6', '#6f8199', '#8195ab'], pond: ['#7fb6dd', '#a9d6f0', '#e6f6ff'], tree: ['#d6ecfa', 0.55] },
+  lava: { g: ['#3a2a2e', '#352629'], gs: ['#4a3438', '#2a1c20'], tuft: ['#e2552a', '#a8341a'], flowers: false, p: ['#8a5a45', '#744a38', '#a06a50', '#4f2e22', '#623a2c'], pond: ['#c2330f', '#ee6a1c', '#ffd24a'], tree: ['#2a1414', 0.65] },
+  crypt: { g: ['#4a3f66', '#453b60'], gs: ['#5a4e7a', '#372f4f'], tuft: ['#6c5d93', '#3d3358'], flowers: false, p: ['#9a93ab', '#857e97', '#b0a9c1', '#5f5873', '#726b86'], pond: ['#2f6a4f', '#46a07a', '#9be0bd'], tree: ['#2a1f3f', 0.55] },
+};
+let PATH_PTS = [], pts = [], cum = [0], segLen = [], PATH_LEN = 1, pathSet = new Set(), DECOR = [], blocked = new Set(), BG = null, FLAG = null, GATE = null;
+const grid = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
 function posAt(d) {
   let i = 0;
   while (i < segLen.length - 1 && d > cum[i + 1]) i++;
@@ -490,53 +499,85 @@ function posAt(d) {
   const a = pts[i], b = pts[i + 1];
   return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, dx: Math.sign(b.x - a.x), dy: Math.sign(b.y - a.y) };
 }
-const pathSet = new Set();
-for (let i = 0; i < PATH_PTS.length - 1; i++) {
-  const [c0, r0] = PATH_PTS[i], [c1, r1] = PATH_PTS[i + 1];
-  for (let c = Math.min(c0, c1); c <= Math.max(c0, c1); c++) for (let r = Math.min(r0, r1); r <= Math.max(r0, r1); r++) pathSet.add(c + ',' + r);
-}
 const isPath = (c, r) => pathSet.has(c + ',' + r);
-const DECOR = [
-  ['tree', 0, 0], ['tree', 4, 0], ['tree', 9, 3], ['tree', 6, 2], ['tree', 3, 5], ['tree', 9, 9],
-  ['tree', 0, 8], ['tree', 5, 9], ['tree', 2, 11], ['tree', 8, 11],
-  ['rock', 2, 2], ['rock', 9, 6], ['rock', 6, 8], ['rock', 4, 11],
-  ['pond', 5, 5], ['pond', 6, 5],
-];
-const blocked = new Set(DECOR.map(([, c, r]) => c + ',' + r));
-const grid = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
+function pathTiles(waypoints) {
+  const set = new Set();
+  for (let i = 0; i < waypoints.length - 1; i++) {
+    const [c0, r0] = waypoints[i], [c1, r1] = waypoints[i + 1];
+    for (let c = Math.min(c0, c1); c <= Math.max(c0, c1); c++) for (let r = Math.min(r0, r1); r <= Math.max(r0, r1); r++) set.add(c + ',' + r);
+  }
+  return set;
+}
+/* Scenery for levels without hand-placed decor: seeded, so a level always looks the same (saves rely on it). */
+function makeDecor(lv) {
+  const r = rng(lv.seed * 977 + 5), out = [], taken = new Set();
+  const near = (c, rr) => { for (let dc = -1; dc <= 1; dc++) for (let dr = -1; dr <= 1; dr++) if (isPath(c + dc, rr + dr)) return true; return false; };
+  for (let tries = 0; out.length < lv.decorN && tries < 600; tries++) {
+    const c = (r() * COLS) | 0, rr = (r() * ROWS) | 0, k = c + ',' + rr;
+    if (isPath(c, rr) || taken.has(k) || (!lv.tight && near(c, rr))) continue;
+    taken.add(k);
+    out.push([r() < 0.6 ? 'tree' : 'rock', c, rr]);
+  }
+  return out;
+}
+function loadLevel(idx) {
+  const lv = LEVELS[idx];
+  LV = lv;
+  PATH_PTS = lv.pts;
+  pts = PATH_PTS.map(([c, r]) => ({ x: c * T + T / 2, y: r * T + T / 2 }));
+  cum = [0]; segLen = [];
+  for (let i = 0; i < pts.length - 1; i++) {
+    segLen.push(dist(pts[i].x, pts[i].y, pts[i + 1].x, pts[i + 1].y));
+    cum.push(cum[i] + segLen[i]);
+  }
+  PATH_LEN = cum[cum.length - 1];
+  pathSet = pathTiles(PATH_PTS);
+  // entrance flag: first free tile beside the spot where the road enters the board
+  const ec = Math.min(COLS - 1, Math.max(0, PATH_PTS[0][0])), er = Math.min(ROWS - 1, Math.max(0, PATH_PTS[0][1]));
+  FLAG = [[0, -1], [0, 1], [-1, 0], [1, 0], [1, -1], [-1, -1]].map(([dc, dr]) => [ec + dc, er + dr])
+    .find(([c, r]) => c >= 0 && c < COLS && r >= 0 && r < ROWS && !isPath(c, r)) || [0, 0];
+  GATE = PATH_PTS[PATH_PTS.length - 1]; // the road ends on the board, at the keep gate
+  DECOR = (lv.decor || makeDecor(lv)).filter(([, c, r]) => !isPath(c, r) && !(c === FLAG[0] && r === FLAG[1]));
+  blocked = new Set(DECOR.map(([, c, r]) => c + ',' + r));
+  blocked.add(FLAG[0] + ',' + FLAG[1]);
+  for (const row of grid) row.fill(null);
+  BG = buildBackground(lv);
+}
 
-function buildBackground() {
+function buildBackground(lv) {
+  const th = THEMES[lv.theme];
   const bg = document.createElement('canvas'); bg.width = W; bg.height = H;
   const g = bg.getContext('2d');
-  const r = rng(11);
+  const r = rng(11 + lv.seed);
+  const treeImg = th.tree ? tinted(SPR.tree, th.tree[0], th.tree[1]) : SPR.tree;
   for (let ty = 0; ty < ROWS; ty++) for (let tx = 0; tx < COLS; tx++) {
     const x = tx * T, y = ty * T;
     if (isPath(tx, ty)) {
-      g.fillStyle = '#d6ac6c'; g.fillRect(x, y, T, T);
+      g.fillStyle = th.p[0]; g.fillRect(x, y, T, T);
       for (let i = 0; i < 9; i++) {
-        g.fillStyle = r() < 0.5 ? '#c4955a' : '#e4c286';
+        g.fillStyle = r() < 0.5 ? th.p[1] : th.p[2];
         g.fillRect(x + ((r() * 15) | 0), y + ((r() * 15) | 0), r() < 0.5 ? 2 : 1, 1);
       }
       const edge = (nc, nr) => (nc < 0 || nc >= COLS) ? false : !isPath(nc, nr);
-      g.fillStyle = '#a9783b';
-      if (edge(tx, ty - 1)) { g.fillRect(x, y, T, 1); g.fillStyle = '#bd8c4f'; g.fillRect(x, y + 1, T, 1); g.fillStyle = '#a9783b'; }
-      if (edge(tx, ty + 1)) { g.fillRect(x, y + T - 1, T, 1); g.fillStyle = '#bd8c4f'; g.fillRect(x, y + T - 2, T, 1); g.fillStyle = '#a9783b'; }
-      if (edge(tx - 1, ty)) { g.fillRect(x, y, 1, T); g.fillStyle = '#bd8c4f'; g.fillRect(x + 1, y, 1, T); g.fillStyle = '#a9783b'; }
-      if (edge(tx + 1, ty)) { g.fillRect(x + T - 1, y, 1, T); g.fillStyle = '#bd8c4f'; g.fillRect(x + T - 2, y, 1, T); }
+      g.fillStyle = th.p[3];
+      if (edge(tx, ty - 1)) { g.fillRect(x, y, T, 1); g.fillStyle = th.p[4]; g.fillRect(x, y + 1, T, 1); g.fillStyle = th.p[3]; }
+      if (edge(tx, ty + 1)) { g.fillRect(x, y + T - 1, T, 1); g.fillStyle = th.p[4]; g.fillRect(x, y + T - 2, T, 1); g.fillStyle = th.p[3]; }
+      if (edge(tx - 1, ty)) { g.fillRect(x, y, 1, T); g.fillStyle = th.p[4]; g.fillRect(x + 1, y, 1, T); g.fillStyle = th.p[3]; }
+      if (edge(tx + 1, ty)) { g.fillRect(x + T - 1, y, 1, T); g.fillStyle = th.p[4]; g.fillRect(x + T - 2, y, 1, T); }
     } else {
-      g.fillStyle = (tx + ty) % 2 ? '#4a9a4e' : '#459449';
+      g.fillStyle = (tx + ty) % 2 ? th.g[0] : th.g[1];
       g.fillRect(x, y, T, T);
       for (let i = 0; i < 6; i++) {
-        g.fillStyle = r() < 0.5 ? '#56aa58' : '#3c8841';
+        g.fillStyle = r() < 0.5 ? th.gs[0] : th.gs[1];
         g.fillRect(x + ((r() * 15) | 0), y + ((r() * 15) | 0), 1, 1);
       }
       if (!blocked.has(tx + ',' + ty)) {
         if (r() < 0.45) { // grass tuft
           const px = x + 2 + ((r() * 11) | 0), py = y + 3 + ((r() * 10) | 0);
-          g.fillStyle = '#6cc460'; g.fillRect(px, py - 1, 1, 2); g.fillRect(px + 2, py - 2, 1, 3);
-          g.fillStyle = '#378443'; g.fillRect(px + 1, py, 1, 1);
+          g.fillStyle = th.tuft[0]; g.fillRect(px, py - 1, 1, 2); g.fillRect(px + 2, py - 2, 1, 3);
+          g.fillStyle = th.tuft[1]; g.fillRect(px + 1, py, 1, 1);
         }
-        if (r() < 0.12) { // flower
+        if (th.flowers && r() < 0.12) { // flower
           g.fillStyle = ['#fff', '#ffd23f', '#ff8fb1'][(r() * 3) | 0];
           g.fillRect(x + 2 + ((r() * 12) | 0), y + 2 + ((r() * 12) | 0), 1, 1);
         }
@@ -546,11 +587,11 @@ function buildBackground() {
   for (const [kind, tx, ty] of DECOR) {
     const x = tx * T, y = ty * T;
     if (kind === 'pond') {
-      const left = !blocked.has((tx - 1) + ',' + ty) || DECOR.findIndex((d) => d[0] === 'pond' && d[1] === tx - 1 && d[2] === ty) < 0;
+      const left = DECOR.findIndex((d) => d[0] === 'pond' && d[1] === tx - 1 && d[2] === ty) < 0;
       const right = DECOR.findIndex((d) => d[0] === 'pond' && d[1] === tx + 1 && d[2] === ty) < 0;
-      g.fillStyle = '#2d6fb5'; g.fillRect(x + (left ? 1 : 0), y + 2, T - (left ? 1 : 0) - (right ? 1 : 0), 12);
-      g.fillStyle = '#3f8fd6'; g.fillRect(x + (left ? 2 : 0), y + 3, T - (left ? 2 : 0) - (right ? 2 : 0), 10);
-      g.fillStyle = '#7cc4f2';
+      g.fillStyle = th.pond[0]; g.fillRect(x + (left ? 1 : 0), y + 2, T - (left ? 1 : 0) - (right ? 1 : 0), 12);
+      g.fillStyle = th.pond[1]; g.fillRect(x + (left ? 2 : 0), y + 3, T - (left ? 2 : 0) - (right ? 2 : 0), 10);
+      g.fillStyle = th.pond[2];
       g.fillRect(x + 3, y + 5, 4, 1); g.fillRect(x + 9, y + 9, 4, 1); g.fillRect(x + 6, y + 7, 2, 1);
       g.fillStyle = OUT;
       g.fillRect(x + (left ? 1 : 0), y + 1, T - (left ? 1 : 0) - (right ? 1 : 0), 1);
@@ -561,22 +602,26 @@ function buildBackground() {
     }
     g.fillStyle = 'rgba(0,0,0,.22)';
     g.fillRect(x + 3, y + 13, 10, 2); g.fillRect(x + 2, y + 14, 12, 1);
-    if (kind === 'tree') g.drawImage(SPR.tree, x, y);
+    if (kind === 'tree') g.drawImage(treeImg, x, y);
     else g.drawImage(SPR.rock, x + 3, y + 7);
   }
-  // entrance banner and exit gate
-  g.fillStyle = OUT; g.fillRect(2, 5, 1, 10); // sign post
-  g.fillStyle = '#e0524b'; g.fillRect(3, 5, 7, 4);
-  g.fillStyle = '#fff'; g.fillRect(5, 6, 1, 1); g.fillRect(7, 6, 1, 1); g.fillRect(6, 7, 1, 1);
-  g.fillStyle = OUT; g.fillRect(3, 4, 7, 1); g.fillRect(3, 9, 7, 1); g.fillRect(10, 5, 1, 4);
-  const gy = 10 * T;
-  g.fillStyle = '#6b7280'; g.fillRect(0, gy - 2, 6, T + 4);
-  g.fillStyle = '#9aa0a6'; g.fillRect(0, gy - 2, 6, 2);
-  g.fillStyle = '#3a2418'; g.fillRect(0, gy + 3, 4, 10);
-  g.fillStyle = OUT; g.fillRect(6, gy - 2, 1, T + 4);
+  // entrance flag
+  const fx = FLAG[0] * T, fy = FLAG[1] * T;
+  g.fillStyle = OUT; g.fillRect(fx + 2, fy + 5, 1, 10); // post
+  g.fillStyle = '#e0524b'; g.fillRect(fx + 3, fy + 5, 7, 4);
+  g.fillStyle = '#fff'; g.fillRect(fx + 5, fy + 6, 1, 1); g.fillRect(fx + 7, fy + 6, 1, 1); g.fillRect(fx + 6, fy + 7, 1, 1);
+  g.fillStyle = OUT; g.fillRect(fx + 3, fy + 4, 7, 1); g.fillRect(fx + 3, fy + 9, 7, 1); g.fillRect(fx + 10, fy + 5, 1, 4);
+  // keep gate where the road ends
+  const gx = GATE[0] * T, gy = GATE[1] * T;
+  g.fillStyle = OUT; g.fillRect(gx, gy + 1, T, 15);
+  g.fillStyle = '#8b93a1'; g.fillRect(gx + 1, gy + 2, 14, 13);
+  g.fillStyle = '#b3b9c4'; g.fillRect(gx + 1, gy + 2, 14, 1); g.fillRect(gx + 1, gy + 2, 1, 13);
+  g.fillStyle = '#5b6170'; g.fillRect(gx + 1, gy + 14, 14, 1); g.fillRect(gx + 14, gy + 2, 1, 13);
+  g.fillStyle = OUT; g.fillRect(gx + 4, gy + 5, 8, 10);
+  g.fillStyle = '#2b1b17'; g.fillRect(gx + 5, gy + 6, 6, 9);
+  g.fillStyle = '#e0524b'; g.fillRect(gx + 7, gy + 3, 2, 1); // lantern
   return bg;
 }
-const BG = buildBackground();
 
 /* ───────────────────────── game data ───────────────────────── */
 const TOWERS = {
@@ -592,8 +637,8 @@ const ENEMIES = {
   golem: { hp: 240, spd: 17, gold: 14, dmg: 2 },
   boss: { hp: 1200, spd: 15, gold: 60, dmg: 5 },
 };
-/* Predefined waves: [type, count, seconds between spawns] groups, played in order. */
-const WAVES = [
+/* Level 1's waves are hand-written: [type, count, seconds between spawns] groups, played in order. */
+const WAVES1 = [
   [['slime', 8, 1.0]],
   [['slime', 12, 0.8]],
   [['slime', 8, 0.8], ['bat', 6, 0.6]],
@@ -610,6 +655,57 @@ const WAVES = [
   [['bat', 30, 0.25], ['golem', 8, 1.5], ['boss', 1, 1]],
   [['boss', 2, 4], ['golem', 10, 1.2], ['goblin', 20, 0.4]],
 ];
+/* Levels: a map, a theme, and either hand-written waves or a generator (count/base). hp = extra enemy HP per wave. */
+const LEVELS = [
+  { id: 'valley', name: 'GREEN VALLEY', theme: 'meadow', pts: [[-1, 1], [8, 1], [8, 4], [1, 4], [1, 7], [8, 7], [8, 10], [0, 10]],
+    decor: [['tree', 4, 0], ['tree', 9, 3], ['tree', 6, 2], ['tree', 3, 5], ['tree', 9, 9], ['tree', 0, 8], ['tree', 5, 9], ['tree', 2, 11], ['tree', 8, 11],
+      ['rock', 2, 2], ['rock', 9, 6], ['rock', 6, 8], ['rock', 4, 11], ['pond', 5, 5], ['pond', 6, 5]],
+    waves: WAVES1, hp: 0.15, base: 7, seed: 1 },
+  { id: 'dunes', name: 'DUSTY DUNES', theme: 'desert', pts: [[-1, 1], [1, 1], [1, 10], [4, 10], [4, 2], [7, 2], [7, 10], [9, 10]], count: 18, base: 9.5, hp: 0.21, seed: 2, decorN: 12 },
+  { id: 'frost', name: 'FROSTPEAK', theme: 'snow', pts: [[-1, 1], [8, 1], [8, 10], [1, 10], [1, 3], [6, 3], [6, 8], [3, 8], [3, 5]], count: 20, base: 13.5, hp: 0.32, seed: 3, decorN: 8 },
+  { id: 'ember', name: 'EMBERFALL', theme: 'lava', pts: [[5, -1], [5, 1], [1, 1], [1, 4], [8, 4], [8, 7], [1, 7], [1, 10], [8, 10], [8, 11]], count: 22, base: 8.5, hp: 0.22, seed: 4, decorN: 14 },
+  { id: 'crypt', name: 'BONE CRYPT', theme: 'crypt', pts: [[10, 1], [1, 1], [1, 4], [8, 4], [8, 7], [3, 7], [3, 10], [9, 10]], count: 25, base: 9, hp: 0.22, seed: 5, decorN: 14 },
+];
+for (const lv of LEVELS) lv.total = lv.waves ? lv.waves.length : lv.count;
+let LV = LEVELS[0];
+const cur = { level: 0, mode: 'waves' }; // mode: 'waves' (beat the level) or 'endless'
+const endless = () => cur.mode === 'endless';
+
+/* Generated waves: a point budget that grows with the wave, spent on whichever enemies are unlocked. Deterministic per level+wave. */
+const E_COST = { slime: 1, bat: 1.3, goblin: 2.6, golem: 8, boss: 70 };
+const E_GAP = { slime: 0.7, bat: 0.4, goblin: 0.7, golem: 1.7, boss: 4 };
+const E_CAP = { slime: 70, bat: 70, goblin: 50, golem: 40, boss: 6 };
+function genWave(n, lv) {
+  const r = rng(lv.seed * 7919 + n * 104729);
+  let budget = lv.base * Math.pow(n, 1.3) * Math.min(1, 0.35 + n * 0.065); // gentle first waves, full strength by wave 10
+  const groups = [];
+  if (n % 10 === 0 || n === lv.total) { // boss wave: every 10th, and the finale
+    const k = 1 + Math.floor(n / 24);
+    groups.push(['boss', k, 4]);
+    budget = Math.max(budget * 0.45, budget - E_COST.boss * k * 0.7);
+  }
+  const pool = ['slime'];
+  if (n >= 2) pool.push('bat');
+  if (n >= 3) pool.push('goblin');
+  if (n >= 6) pool.push('golem');
+  const want = Math.min(pool.length, n < 3 ? 1 : n < 8 ? 2 : 3), picked = [];
+  for (let guard = 0; picked.length < want && guard < 200; guard++) {
+    const t = pool[Math.min(pool.length - 1, Math.floor(Math.pow(r(), 0.6) * pool.length))]; // favour newer enemies
+    if (!picked.includes(t)) picked.push(t);
+  }
+  const wts = [0.5, 0.3, 0.2].slice(0, picked.length).map((w) => w * (0.8 + r() * 0.4)), sum = wts.reduce((a, b) => a + b, 0);
+  picked.forEach((type, i) => {
+    const count = Math.max(1, Math.min(E_CAP[type], Math.floor(budget * wts[i] / sum / E_COST[type])));
+    let gap = E_GAP[type] * (0.85 + r() * 0.3) * Math.max(0.5, 1 - n * 0.012);
+    gap = Math.max(0.15, Math.min(gap, 40 / count));
+    groups.push([type, count, Math.round(gap * 100) / 100]);
+  });
+  return groups;
+}
+const waveDef = (n) => (LV.waves && LV.waves[n - 1]) || genWave(n, LV);
+/* Enemy HP multiplier: linear per level; endless adds a steepening curve so it always ends eventually. */
+const hpMul = (n) => 1 + (n - 1) * LV.hp + (endless() ? 0.012 * Math.pow(Math.max(0, n - 18), 2) : 0);
+loadLevel(0);
 const MAX_LEVEL = 3;
 const towerStat = (t) => {
   const d = TOWERS[t.type], k = t.lv - 1;
@@ -637,15 +733,26 @@ function setAuto(on) {
 }
 S.auto = loadAuto(); // a setting: survives new games (resetState does not touch it)
 
-const KEY = 'pixel-defense.best.v1';
-function loadBest() { try { return JSON.parse(localStorage.getItem(KEY)) || { wave: 0, wins: 0 }; } catch { return { wave: 0, wins: 0 }; } }
+const KEY = 'pixel-defense.best.v1', KEY2 = 'pixel-defense.best.v2';
+/* Bests per level: { valley: {wave, wins}, 'valley:endless': {wave, wins}, ... }; the old single best becomes level 1's. */
+function loadBest() {
+  try {
+    const b = JSON.parse(localStorage.getItem(KEY2));
+    if (b && typeof b === 'object') return b;
+    const old = JSON.parse(localStorage.getItem(KEY));
+    if (old && typeof old.wave === 'number') return { valley: { wave: old.wave | 0, wins: old.wins | 0 } };
+  } catch { /* fall through */ }
+  return {};
+}
+const bestKey = (id, mode) => (mode === 'endless' ? id + ':endless' : id);
+const bestFor = (id, mode) => loadBest()[bestKey(id, mode)] || { wave: 0, wins: 0 };
 /* Autosave of the run in progress, so a refresh can resume it. In-flight projectiles/effects are not saved. */
 const RUN_KEY = 'pixel-defense.run.v1';
 function saveRun() {
   if (S.state !== 'ready' && S.state !== 'wave') return;
   try {
     localStorage.setItem(RUN_KEY, JSON.stringify({
-      v: 1, lives: S.lives, gold: S.gold, wave: S.wave, state: S.state, speed: S.speed, waveTime: S.waveTime, queue: S.queue,
+      v: 2, level: LV.id, mode: cur.mode, lives: S.lives, gold: S.gold, wave: S.wave, state: S.state, speed: S.speed, waveTime: S.waveTime, queue: S.queue,
       towers: S.towers.map((t) => ({ type: t.type, c: t.c, r: t.r, lv: t.lv, invested: t.invested })),
       enemies: S.enemies.map((e) => ({ type: e.type, hp: e.hp, max: e.max, d: e.d, slow: e.slow, phase: e.phase })),
     }));
@@ -653,12 +760,22 @@ function saveRun() {
 }
 function clearRun() { try { localStorage.removeItem(RUN_KEY); } catch { /* storage unavailable */ } }
 const num = (v, lo, hi) => typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi;
-/* Returns a validated save, or null if missing/corrupt (never trust stored data). */
+/* Returns a validated save, or null if missing/corrupt (never trust stored data). Leaves the saved level's map loaded on success. */
 function loadRun() {
+  const prev = LEVELS.indexOf(LV);
+  const r = validRun();
+  if (!r) loadLevel(prev);
+  return r;
+}
+function validRun() {
   try {
     const r = JSON.parse(localStorage.getItem(RUN_KEY));
-    if (!r || r.v !== 1 || (r.state !== 'ready' && r.state !== 'wave')) return null;
-    if (!num(r.lives, 1, START_LIVES) || !num(r.gold, 0, 1e6) || !Number.isInteger(r.wave) || r.wave < 0 || r.wave > WAVES.length) return null;
+    if (!r || (r.v !== 1 && r.v !== 2) || (r.state !== 'ready' && r.state !== 'wave')) return null;
+    const li = r.v === 2 ? LEVELS.findIndex((l) => l.id === r.level) : 0, mode = r.v === 2 ? r.mode : 'waves';
+    if (li < 0 || (mode !== 'waves' && mode !== 'endless')) return null;
+    loadLevel(li); // tower/enemy validation depends on this level's map
+    const maxWave = mode === 'endless' ? 9999 : LV.total;
+    if (!num(r.lives, 1, START_LIVES) || !num(r.gold, 0, 1e6) || !Number.isInteger(r.wave) || r.wave < 0 || r.wave > maxWave) return null;
     if (r.state === 'wave' && r.wave < 1) return null;
     if (!num(r.speed, 1, 3) || !num(r.waveTime, 0, 1e5) || !Array.isArray(r.towers) || !Array.isArray(r.enemies) || !Array.isArray(r.queue)) return null;
     const seen = new Set();
@@ -668,12 +785,15 @@ function loadRun() {
       seen.add(t.c + ',' + t.r);
     }
     if (r.enemies.length > 500 || r.queue.length > 500) return null;
-    for (const e of r.enemies) if (!e || !ENEMIES[e.type] || !num(e.hp, 0.0001, 1e6) || !num(e.max, 1, 1e6) || !num(e.d, 0, PATH_LEN - 0.01) || !num(e.slow, 0, 10) || !num(e.phase, 0, 10)) return null;
+    for (const e of r.enemies) if (!e || !ENEMIES[e.type] || !num(e.hp, 0.0001, 1e7) || !num(e.max, 1, 1e7) || !num(e.d, 0, PATH_LEN - 0.01) || !num(e.slow, 0, 10) || !num(e.phase, 0, 10)) return null;
     for (const q of r.queue) if (!q || !ENEMIES[q.type] || !num(q.at, 0, 1e5)) return null;
+    r.levelIndex = li; r.modeName = mode;
     return r;
   } catch { return null; }
 }
 function restoreRun(r) {
+  cur.level = r.levelIndex; cur.mode = r.modeName;
+  loadLevel(cur.level);
   resetState();
   S.lives = r.lives; S.gold = r.gold; S.wave = r.wave; S.state = r.state; S.speed = r.speed; S.waveTime = r.waveTime;
   S.queue = r.queue.map((q) => ({ type: q.type, at: q.at }));
@@ -689,7 +809,16 @@ function restoreRun(r) {
   S.waveTotal = Math.max(1, S.queue.length + S.enemies.length);
   overlay.hidden = true;
 }
-function saveBest(b) { try { localStorage.setItem(KEY, JSON.stringify(b)); } catch { /* storage unavailable */ } }
+function saveBest(b) { try { localStorage.setItem(KEY2, JSON.stringify(b)); } catch { /* storage unavailable */ } }
+/* Remember the last level + mode picked, so PLAY / refresh come back to where you left off. */
+const SEL_KEY = 'pixel-defense.sel.v1';
+function saveSel() { try { localStorage.setItem(SEL_KEY, JSON.stringify({ level: LV.id, mode: cur.mode })); } catch { /* storage unavailable */ } }
+function loadSel() {
+  try {
+    const v = JSON.parse(localStorage.getItem(SEL_KEY)), i = LEVELS.findIndex((l) => l.id === (v && v.level));
+    if (i >= 0 && (v.mode === 'waves' || v.mode === 'endless')) { cur.level = i; cur.mode = v.mode; loadLevel(i); }
+  } catch { /* keep defaults */ }
+}
 
 /* ───────────────────────── audio ───────────────────────── */
 let ac = null, muted = false;
@@ -733,7 +862,7 @@ function sfx(name) {
 
 /* ───────────────────────── gameplay ───────────────────────── */
 function spawn(type) {
-  const d = ENEMIES[type], mul = 1 + (S.wave - 1) * 0.15;
+  const d = ENEMIES[type], mul = hpMul(S.wave);
   S.enemies.push({
     id: S.nextId++, type, def: d, hp: d.hp * mul, max: d.hp * mul, d: 0, slow: 0, flash: 0, dead: false,
     x: pts[0].x, y: pts[0].y, face: 1, phase: Math.random() * 6,
@@ -744,7 +873,8 @@ function startWave() {
   S.wave++;
   S.queue = [];
   let at = 0;
-  for (const [type, count, gap] of WAVES[S.wave - 1]) {
+  const def = waveDef(S.wave);
+  for (const [type, count, gap] of def) {
     for (let i = 0; i < count; i++) { S.queue.push({ type, at }); at += gap; }
     at += 1.2;
   }
@@ -752,7 +882,8 @@ function startWave() {
   S.waveTotal = Math.max(1, S.queue.length);
   S.state = 'wave';
   sfx('wave');
-  toast(S.wave === WAVES.length ? 'FINAL WAVE!' : 'WAVE ' + S.wave + ' / ' + WAVES.length);
+  const final = !endless() && S.wave === LV.total, boss = def.some((g) => g[0] === 'boss');
+  toast(final ? 'FINAL WAVE!' : boss ? 'BOSS WAVE ' + S.wave + '!' : endless() ? 'WAVE ' + S.wave : 'WAVE ' + S.wave + ' / ' + LV.total);
 }
 function hurt(e, amount) {
   if (e.dead) return;
@@ -887,7 +1018,7 @@ function update(dt) {
   if (S.state === 'wave' && S.queue.length === 0 && S.enemies.length === 0) {
     const bonus = 20 + S.wave * 3;
     S.gold += bonus;
-    if (S.wave >= WAVES.length) return finish(true);
+    if (!endless() && S.wave >= LV.total) return finish(true);
     S.state = 'ready';
     S.autoTimer = AUTO_DELAY;
     toast('WAVE ' + S.wave + ' CLEAR!\n+' + bonus + ' GOLD');
@@ -896,11 +1027,15 @@ function update(dt) {
 function finish(win) {
   S.state = win ? 'won' : 'lost';
   clearRun();
-  const b = loadBest();
-  b.wave = Math.max(b.wave, win ? WAVES.length : S.wave);
-  if (win) b.wins++;
-  saveBest(b);
-  const show = () => showOverlay(win ? 'VICTORY!' : 'GAME OVER', win ? 'You escaped Skull Cave. All ' + WAVES.length + ' waves defeated.' : 'The horde broke through on wave ' + S.wave + ' of ' + WAVES.length + '.', 'PLAY AGAIN');
+  const b = loadBest(), k = bestKey(LV.id, cur.mode), rec = b[k] || { wave: 0, wins: 0 };
+  const score = endless() ? Math.max(0, S.wave - 1) : win ? LV.total : S.wave; // endless counts waves survived
+  rec.wave = Math.max(rec.wave, score);
+  if (win) rec.wins++;
+  b[k] = rec; saveBest(b);
+  const text = win ? 'You escaped ' + LV.name + '. All ' + LV.total + ' waves defeated.'
+    : endless() ? 'You survived ' + score + ' wave' + (score === 1 ? '' : 's') + '. Best: ' + rec.wave + '.'
+    : 'The horde broke through on wave ' + S.wave + ' of ' + LV.total + '.';
+  const show = () => showEnd(win ? 'VICTORY!' : 'GAME OVER', text, win && cur.level + 1 < LEVELS.length);
   if (win && cutscenesOn()) startCutscene('escape', () => { S.state = 'won'; show(); });
   else { sfx(win ? 'win' : 'lose'); show(); }
 }
@@ -1047,21 +1182,54 @@ function toast(msg) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => el.classList.remove('on'), 1600);
 }
-function showOverlay(title, text, btn) {
-  const best = loadBest();
+/* Win / lose screen: NEXT LEVEL (after a win), PLAY AGAIN (same level + mode), LEVELS. */
+function showEnd(title, text, hasNext) {
   overlay.hidden = false;
-  overlay.innerHTML = '<div class="card"><h2>' + title + '</h2><p>' + text + '</p><p>BEST WAVE: ' + best.wave + '/' + WAVES.length + '  WINS: ' + best.wins + '</p><button class="btn" id="ov">' + btn + '</button></div>';
+  overlay.innerHTML = '<div class="card"><h2>' + title + '</h2><p>' + LV.name + (endless() ? ' · ENDLESS' : '') + '<br>' + text + '</p>' +
+    (hasNext ? '<button class="btn green" id="nx">NEXT LEVEL</button>' : '') +
+    '<button class="btn" id="ov">PLAY AGAIN</button><button class="btn gray" id="mn">LEVELS</button></div>';
+  if (hasNext) $('nx').addEventListener('click', () => { unlockAudio(); selectLevel(cur.level + 1, 'waves'); });
   $('ov').addEventListener('click', () => { unlockAudio(); playRun(); });
+  $('mn').addEventListener('click', () => showLevels());
 }
 function showTitle() {
-  const best = loadBest();
+  const b = loadBest(), won = LEVELS.filter((l) => (b[l.id] || {}).wins > 0).length;
   overlay.hidden = false;
   overlay.innerHTML = '<div class="card"><h1>PIXEL<br>DEFENSE</h1><div class="icons">' +
     Object.keys(TOWERS).map((k) => '<img alt="" src="' + ICONS[k] + '">').join('') +
-    '</div><p>BUILD TOWERS.<br>STOP THE HORDE.<br>SURVIVE ' + WAVES.length + ' WAVES.</p><p>BEST WAVE: ' + best.wave + '/' + WAVES.length + '</p><button class="btn" id="ov">PLAY</button><div class="row"><button class="btn gray" id="pi">&#9654; INTRO</button><button class="btn gray" id="pe">&#9654; ESCAPE</button></div><button class="btn gray" id="cs"></button></div>';
-  $('ov').addEventListener('click', () => { unlockAudio(); playRun(); });
+    '</div><p>BUILD TOWERS.<br>STOP THE HORDE.<br>' + LEVELS.length + ' LEVELS + ENDLESS.</p><p>LEVELS WON: ' + won + '/' + LEVELS.length + '</p><button class="btn" id="ov">PLAY</button><div class="row"><button class="btn gray" id="pi">&#9654; INTRO</button><button class="btn gray" id="pe">&#9654; ESCAPE</button></div><button class="btn gray" id="cs"></button></div>';
+  $('ov').addEventListener('click', () => { unlockAudio(); showLevels(); });
   wirePreview(showTitle);
   wireCutscenesToggle();
+}
+function levelThumb(lv) {
+  const th = THEMES[lv.theme], set = pathTiles(lv.pts), c = document.createElement('canvas');
+  c.width = COLS * 2; c.height = ROWS * 2;
+  const g = c.getContext('2d');
+  g.fillStyle = th.g[0]; g.fillRect(0, 0, c.width, c.height);
+  g.fillStyle = th.p[0];
+  for (const k of set) { const [x, y] = k.split(',').map(Number); g.fillRect(x * 2, y * 2, 2, 2); }
+  return c.toDataURL();
+}
+const THUMBS = {};
+function showLevels() {
+  const b = loadBest(), end = endless();
+  overlay.hidden = false;
+  overlay.innerHTML = '<div class="card lvcard"><h2>SELECT LEVEL</h2><button class="btn gray" id="md">MODE: ' + (end ? 'ENDLESS' : 'WAVES') + '</button><div class="lvls">' +
+    LEVELS.map((lv, i) => {
+      const rec = b[bestKey(lv.id, cur.mode)] || { wave: 0, wins: 0 };
+      const info = end ? 'BEST ' + rec.wave + ' WAVES' : (rec.wins ? 'CLEARED  ' : '') + 'BEST ' + rec.wave + '/' + lv.total;
+      return '<button class="lvl" data-i="' + i + '"><img alt="" src="' + (THUMBS[lv.id] || (THUMBS[lv.id] = levelThumb(lv))) + '"><span><span class="n">' + (i + 1) + '. ' + lv.name + '</span><span class="b' + (!end && rec.wins ? ' won' : '') + '">' + info + '</span></span></button>';
+    }).join('') + '</div><button class="btn gray" id="bk">BACK</button></div>';
+  $('md').addEventListener('click', () => { cur.mode = end ? 'waves' : 'endless'; saveSel(); showLevels(); });
+  for (const el of overlay.querySelectorAll('.lvl')) el.addEventListener('click', () => { unlockAudio(); selectLevel(+el.dataset.i, cur.mode); });
+  $('bk').addEventListener('click', () => showTitle());
+}
+function selectLevel(i, mode) {
+  cur.level = i; cur.mode = mode;
+  loadLevel(i);
+  saveSel();
+  playRun();
 }
 /* Replay a cutscene from a menu without touching the saved run; returns to that menu afterwards. */
 function wirePreview(back) {
@@ -1075,11 +1243,12 @@ function wireCutscenesToggle() {
   b.addEventListener('click', () => { setCutscenes(!cutscenesOn()); label(); });
 }
 function showResume(run) {
+  const lv = LEVELS[run.levelIndex], end = run.modeName === 'endless';
   overlay.hidden = false;
-  overlay.innerHTML = '<div class="card"><h2>WELCOME BACK</h2><p>WAVE ' + run.wave + '/' + WAVES.length + '<br>' + run.lives + ' LIVES  ' + run.gold + ' GOLD<br>' + run.towers.length + ' TOWERS</p>' +
+  overlay.innerHTML = '<div class="card"><h2>WELCOME BACK</h2><p>' + lv.name + (end ? ' · ENDLESS' : '') + '<br>WAVE ' + run.wave + (end ? '' : '/' + lv.total) + '<br>' + run.lives + ' LIVES  ' + run.gold + ' GOLD<br>' + run.towers.length + ' TOWERS</p>' +
     '<button class="btn green" id="ov">CONTINUE</button><button class="btn gray" id="nw">NEW GAME</button><div class="row"><button class="btn gray" id="pi">&#9654; INTRO</button><button class="btn gray" id="pe">&#9654; ESCAPE</button></div><button class="btn gray" id="cs"></button></div>';
   $('ov').addEventListener('click', () => { unlockAudio(); restoreRun(run); });
-  $('nw').addEventListener('click', () => { unlockAudio(); playRun(); });
+  $('nw').addEventListener('click', () => { unlockAudio(); showLevels(); });
   wirePreview(() => showResume(run));
   wireCutscenesToggle();
 }
@@ -1165,7 +1334,7 @@ function sell(t) {
 let uiKey = '', prevGold = START_GOLD, goldTimer = 0;
 function refreshUI() {
   const t = S.sel;
-  const key = [S.lives, S.gold, S.wave, S.state, S.speed, S.armed, t && t.c + ',' + t.r, t && t.lv, t && S.towers.includes(t), S.auto, S.auto && S.state === 'ready' && S.wave > 0 ? Math.ceil(S.autoTimer) : '', S.state === 'wave' ? S.queue.length + S.enemies.length : ''].join('|');
+  const key = [S.lives, S.gold, S.wave, S.state, S.speed, S.armed, t && t.c + ',' + t.r, t && t.lv, t && S.towers.includes(t), S.auto, S.auto && S.state === 'ready' && S.wave > 0 ? Math.ceil(S.autoTimer) : '', cur.level, cur.mode, S.state === 'wave' ? S.queue.length + S.enemies.length : ''].join('|');
   if (key === uiKey) return;
   uiKey = key;
   $('lives').textContent = S.lives;
@@ -1179,7 +1348,8 @@ function refreshUI() {
     goldTimer = setTimeout(() => box.classList.remove('up', 'down'), 350);
     prevGold = S.gold;
   }
-  $('wave').textContent = S.wave + '/' + WAVES.length;
+  $('wave').textContent = S.wave + (endless() ? '' : '/' + LV.total);
+  $('waveLbl').textContent = endless() ? 'ENDLESS' : 'WAVE';
   speedBtn.textContent = S.speed + 'x';
   for (const b of shop.children) {
     b.classList.toggle('armed', S.armed === b.dataset.t);
@@ -1529,12 +1699,13 @@ function frame(now) {
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden) saveRun(); });
 window.addEventListener('pagehide', saveRun);
+loadSel();
 const savedRun = loadRun();
 if (savedRun) showResume(savedRun); else { clearRun(); showTitle(); }
 requestAnimationFrame(frame);
 
 if (location.search.includes('debug')) {
-  window.__td = { S, TOWERS, WAVES, build, startWave, upgrade, sell, canBuild, newGame, isPath, saveRun, RUN_KEY, setAuto, startIntro, endCutscene, startCutscene, finish, cutscenesOn, setCutscenes, cut, CUT_END, ESC_END, seek: (t) => { cut.paused = true; cut.t = t; cut.parts = []; }, SPR, PLATE, setSpeed: (n) => { S.speed = n; }, COLS, ROWS };
+  window.__td = { S, TOWERS, WAVES: WAVES1, LEVELS, cur, loadLevel, selectLevel, genWave, waveDef, hpMul, showLevels, bestFor, build, startWave, upgrade, sell, canBuild, newGame, isPath, saveRun, RUN_KEY, setAuto, startIntro, endCutscene, startCutscene, finish, cutscenesOn, setCutscenes, cut, CUT_END, ESC_END, seek: (t) => { cut.paused = true; cut.t = t; cut.parts = []; }, SPR, PLATE, setSpeed: (n) => { S.speed = n; }, COLS, ROWS };
 }
 })();
 </script>
